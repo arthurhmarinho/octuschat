@@ -102,6 +102,13 @@ async def cancel_invite(invite_id: int, db: AsyncSession = Depends(get_session))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def safe_meta_app_id() -> str | None:
+    """O ID do app da Meta, só se parecer um ID: um valor errado (um segredo
+    colado no campo errado, por exemplo) não pode aparecer na tela."""
+    app_id = settings.meta_app_id.strip()
+    return app_id if re.fullmatch(r"\d{5,20}", app_id) else None
+
+
 def _user_status(accounts: list[PersonAccount]) -> str:
     if not accounts:
         return "awaiting_instagram"
@@ -164,13 +171,7 @@ async def people(
                 expires_at=invite.expires_at,
             )
         )
-    app_id = settings.meta_app_id.strip()
-    # Só devolve se parecer um ID: um valor errado (um segredo colado no campo
-    # errado, por exemplo) não pode aparecer na tela.
-    return PeopleRead(
-        people=items,
-        meta_app_id=app_id if re.fullmatch(r"\d{5,20}", app_id) else None,
-    )
+    return PeopleRead(people=items, meta_app_id=safe_meta_app_id())
 
 
 @router.post("/users/{user_id}/reset-link", response_model=ResetLinkRead)

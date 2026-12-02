@@ -73,6 +73,17 @@ async def get(db: AsyncSession, invite_id: int) -> UserInvite | None:
     return await db.get(UserInvite, invite_id, populate_existing=True)
 
 
+async def get_many(db: AsyncSession, invite_ids: list[int]) -> dict[int, UserInvite]:
+    if not invite_ids:
+        return {}
+    result = await db.execute(
+        select(UserInvite)
+        .where(UserInvite.id.in_(invite_ids))
+        .execution_options(populate_existing=True)
+    )
+    return {i.id: i for i in result.scalars().all()}
+
+
 async def get_valid_by_token(db: AsyncSession, raw: str) -> UserInvite | None:
     result = await db.execute(
         select(UserInvite).where(UserInvite.token_hash == hash_token(raw), *_active())
