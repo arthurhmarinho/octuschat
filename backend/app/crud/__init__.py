@@ -1,6 +1,7 @@
 """Camada de acesso a dados. Use como `crud.automation.create(...)`."""
 
 from app.crud import (
+    access_request,
     account,
     automation,
     contact,
@@ -13,6 +14,7 @@ from app.crud import (
 )
 
 __all__ = [
+    "access_request",
     "account",
     "automation",
     "contact",

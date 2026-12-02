@@ -1,5 +1,6 @@
 """Modelos ORM. Importados aqui para registro no metadata da Base."""
 
+from app.models.access_request import AccessRequest
 from app.models.account import InstagramAccount
 from app.models.automation import Automation, TriggerType
 from app.models.contact import Contact
@@ -11,6 +12,7 @@ from app.models.user import User
 from app.models.webhook_event import WebhookEvent
 
 __all__ = [
+    "AccessRequest",
     "InstagramAccount",
     "Automation",
     "TriggerType",
