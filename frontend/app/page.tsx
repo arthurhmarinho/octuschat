@@ -393,14 +393,14 @@ export default function Home() {
 
         {/* Automações */}
         <Card padding="none" className="min-w-0 self-start">
-          <SectionHead title="Automações" href="/automations" />
+          <SectionHead title="Automações" href="/automacoes" />
           {topAutomations.length === 0 ? (
             <EmptyState
               icon={Workflow}
               title="Nenhuma automação"
               description="Responda comentários e DMs automaticamente"
               action={
-                <Button variant="secondary" size="sm" href="/automations/new">
+                <Button variant="secondary" size="sm" href="/automacoes/nova">
                   Nova automação
                 </Button>
               }
@@ -413,7 +413,7 @@ export default function Home() {
                 return (
                   <li key={a.id} className="border-b border-line last:border-b-0">
                     <Link
-                      href={`/automations/${a.id}/edit`}
+                      href={`/automacoes/${a.id}`}
                       className="flex items-start gap-3 px-5 py-3 transition-colors duration-150 hover:bg-raised/50"
                     >
                       <div className="min-w-0 flex-1">

@@ -92,7 +92,7 @@ function SignupForm({
           {error.taken && (
             <>
               {" "}
-              <Link href="/login" className="underline">
+              <Link href="/entrar" className="underline">
                 Entrar
               </Link>
             </>
@@ -158,7 +158,7 @@ export default function CadastroPage() {
           </InviteGate>
           <p className="mt-4 text-[13px] text-fg-3">
             Já tem conta?{" "}
-            <Link href="/login" className="text-fg-2 underline hover:text-fg">
+            <Link href="/entrar" className="text-fg-2 underline hover:text-fg">
               Entrar
             </Link>
           </p>

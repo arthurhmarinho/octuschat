@@ -1,5 +1,5 @@
 /**
- * Exige login em todo o app, exceto login, os links de convite (cadastro e
+ * Exige login em todo o app, exceto entrar, pedir acesso, os links de convite (cadastro e
  * redefinição de senha) e as páginas legais (que a Meta precisa acessar).
  */
 
@@ -7,7 +7,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 const PUBLIC_PATHS = [
-  "/login",
+  "/entrar",
+  "/solicitar-acesso",
+  "/login", // só para o redirecionamento de next.config.mjs não depender de sessão
   "/cadastro",
   "/redefinir-senha",
   "/api/auth/",
@@ -36,7 +38,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.json({ detail: "Não autenticado" }, { status: 401 });
   }
   const url = req.nextUrl.clone();
-  url.pathname = "/login";
+  url.pathname = "/entrar";
   url.search = `?next=${encodeURIComponent(pathname + search)}`;
   return NextResponse.redirect(url);
 }

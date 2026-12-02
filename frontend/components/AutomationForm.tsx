@@ -224,7 +224,7 @@ export default function AutomationForm({
         setSave({ kind: "ok", msg: "Salvo" });
         leaving.current = true;
         toast(isEdit ? "Automação salva" : "Automação criada");
-        router.push("/automations");
+        router.push("/automacoes");
       } else {
         fail(await describeError(res));
       }
@@ -266,7 +266,7 @@ export default function AutomationForm({
     <AppShell
       wide
       title={isEdit ? name || "Editar automação" : "Nova automação"}
-      back={{ href: "/automations", label: "Automações" }}
+      back={{ href: "/automacoes", label: "Automações" }}
       action={saveButton}
     >
       <div className="space-y-8">

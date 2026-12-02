@@ -28,7 +28,7 @@ type NavItem = { icon: LucideIcon; label: string; href: string };
 
 const NAV: NavItem[] = [
   { icon: House, label: "Início", href: "/" },
-  { icon: Workflow, label: "Automações", href: "/automations" },
+  { icon: Workflow, label: "Automações", href: "/automacoes" },
   { icon: MessagesSquare, label: "Conversas", href: "/conversas" },
   { icon: Users, label: "Contatos", href: "/contatos" },
 ];
@@ -180,7 +180,7 @@ function Sidebar({ pathname }: { pathname: string }) {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-    window.location.replace("/login");
+    window.location.replace("/entrar");
   }
 
   return (

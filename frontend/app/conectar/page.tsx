@@ -264,7 +264,7 @@ export default function ConectarPage() {
                     </span>
                   </p>
                   {!checks.messages && <Text>Não esqueça do passo 4 para receber as DMs</Text>}
-                  <Button variant="primary" href="/automations/new">
+                  <Button variant="primary" href="/automacoes/nova">
                     Criar minha primeira automação
                   </Button>
                 </>

@@ -110,7 +110,7 @@ export default function AutomationsPage() {
   }
 
   const newButton = (
-    <Button variant="primary" size="sm" icon={Plus} href="/automations/new">
+    <Button variant="primary" size="sm" icon={Plus} href="/automacoes/nova">
       Nova automação
     </Button>
   );
@@ -136,7 +136,7 @@ export default function AutomationsPage() {
             title="Nenhuma automação"
             description="Responda comentários e DMs automaticamente"
             action={
-              <Button variant="secondary" href="/automations/new">
+              <Button variant="secondary" href="/automacoes/nova">
                 Nova automação
               </Button>
             }
@@ -169,7 +169,7 @@ export default function AutomationsPage() {
                   <div className="min-w-[220px] flex-1">
                     {/* Link esticado: a linha inteira abre o editor; toggle e excluir ficam acima (z-10) */}
                     <Link
-                      href={`/automations/${a.id}/edit`}
+                      href={`/automacoes/${a.id}`}
                       className="block truncate rounded-sm text-sm font-medium text-fg after:absolute after:inset-0 after:content-['']"
                     >
                       {a.name || "Sem nome"}
