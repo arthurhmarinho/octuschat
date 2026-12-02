@@ -282,7 +282,7 @@ async def send_message_to_user(
 
 
 async def get_profile(ig_user_id: str, access_token: str) -> dict:
-    """Busca dados básicos do perfil (id, user_id, username).
+    """Busca dados básicos do perfil (id, user_id, username, foto).
 
     `id` costuma ser o identificador usado nos webhooks (entry.id); `user_id`
     é o usado nas chamadas da Graph API. Podem ser diferentes.
@@ -291,7 +291,7 @@ async def get_profile(ig_user_id: str, access_token: str) -> dict:
         "GET",
         _versioned("me"),
         access_token=access_token,
-        params={"fields": "id,user_id,username"},
+        params={"fields": "id,user_id,username,profile_picture_url"},
     )
 
 

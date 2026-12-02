@@ -27,11 +27,12 @@ import logging
 import time
 from datetime import timedelta
 
+from app import crud
 from app.core.database import SessionLocal
 from app.core.security import redact_secrets
 from app.crud import flow_run as flow_runs
 from app.crud import webhook_event as queue
-from app.services import automation_engine, token_service
+from app.services import automation_engine, profile_sync, token_service
 from app.services.send_limiter import NoLimit, SendDeferred, SendLimiter
 from app.services.webhook_events import dispatch
 
@@ -192,6 +193,15 @@ class WebhookWorker:
                     logger.info("Renovação de tokens: %s", counts)
             except Exception:  # noqa: BLE001
                 logger.exception("Falha na renovação proativa dos tokens.")
+            # @ e foto: a Meta não avisa a troca de @, então reconsulta junto.
+            try:
+                async with self._session_factory() as db:
+                    accounts = await crud.account.list_syncable(db)
+                    counts = await profile_sync.sync_all(db, accounts)
+                if counts["failed"]:
+                    logger.info("Sincronização de perfis: %s", counts)
+            except Exception:  # noqa: BLE001
+                logger.exception("Falha na sincronização dos perfis.")
 
 
 # Instância do processo (usada pelo lifespan e pelo endpoint do webhook).

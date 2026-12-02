@@ -92,6 +92,14 @@ async def get_owned(
     return account
 
 
+async def list_syncable(db: AsyncSession) -> list[InstagramAccount]:
+    """Contas que a Meta não recusou: candidatas à sincronização do perfil."""
+    result = await db.execute(
+        select(InstagramAccount).where(InstagramAccount.token_invalid_at.is_(None))
+    )
+    return list(result.scalars().all())
+
+
 async def list_expiring(db: AsyncSession, before: datetime) -> list[InstagramAccount]:
     """Contas com token que vence antes de `before` e que a Meta não recusou."""
     result = await db.execute(

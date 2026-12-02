@@ -18,7 +18,7 @@ from app.core.ownership import owned_account
 from app.crud.account import AccountOwnedByOther
 from app.models.user import User
 from app.schemas.account import AccountRead
-from app.services import instagram_api, token_service
+from app.services import instagram_api, profile_sync, token_service
 
 logger = logging.getLogger("inboxpilot.instagram")
 router = APIRouter(prefix="/instagram", tags=["instagram"])
@@ -129,25 +129,12 @@ async def callback(
     except Exception as exc:  # noqa: BLE001
         logger.warning("Falha ao trocar por token longo: %s", redact_secrets(str(exc)))
 
-    # Busca perfil: username + o `id` (usado no webhook, difere do user_id).
-    username = None
-    ig_id = None
-    try:
-        profile = await instagram_api.get_profile(ig_user_id, access_token)
-        username = profile.get("username")
-        # No /me, é o campo `user_id` que corresponde ao entry.id do webhook.
-        ig_id = profile.get("user_id")
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Não consegui buscar o perfil: %s", exc)
-
     try:
         account = await crud.account.upsert(
             db,
             ig_user_id=ig_user_id,
             access_token_enc=token_service.encrypt_token(access_token),
-            username=username,
             token_expires_at=expires_at,
-            ig_id=ig_id,
             owner_user_id=owner_id,
         )
     except AccountOwnedByOther:
@@ -157,6 +144,10 @@ async def callback(
     if account.token_invalid_at is not None:
         account.token_invalid_at = None
         await db.commit()
+
+    # @, foto e `ig_id` (id do webhook, difere do user_id). Best-effort.
+    await profile_sync.sync_account_profile(db, account, token=access_token)
+    username = account.username
 
     # Inscreve o app nos webhooks da conta (comentários + mensagens).
     try:
@@ -173,7 +164,30 @@ async def callback(
 async def list_accounts(
     user: User = Depends(current_user), db: AsyncSession = Depends(get_session)
 ):
-    return await crud.account.list_by_owner(db, user.id)
+    accounts = await crud.account.list_by_owner(db, user.id)
+    # Troca de @ aparece no mesmo dia: reconsulta as contas com perfil velho
+    # (>6 h). Best-effort e com timeout curto — nunca quebra a listagem.
+    try:
+        await profile_sync.sync_stale(db, accounts)
+    except Exception:  # noqa: BLE001
+        logger.exception("Falha ao sincronizar perfis na listagem.")
+    return accounts
+
+
+@router.post("/accounts/{ig_user_id}/sync-profile", response_model=AccountRead)
+async def sync_profile(
+    ig_user_id: str,
+    user: User = Depends(current_user),
+    db: AsyncSession = Depends(get_session),
+):
+    """Força a sincronização de @ e foto (botão em Configurações)."""
+    account = await owned_account(ig_user_id, user, db)
+    ok = await profile_sync.sync_account_profile(
+        db, account, timeout=profile_sync.REQUEST_TIMEOUT
+    )
+    if not ok:
+        raise HTTPException(502, "Não consegui consultar o perfil na Meta agora.")
+    return account
 
 
 @router.get("/{account_id}/subscription")
