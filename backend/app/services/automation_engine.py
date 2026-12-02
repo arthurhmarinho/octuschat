@@ -44,24 +44,55 @@ FALLBACK_QR_ERROR = "quick_replies_unsupported_in_private_reply"
 OUTSIDE_WINDOW = "outside_window"
 
 
+# A foto do contato (URL assinada) expira em dias e o @ pode mudar: reconsulta
+# o perfil quando a última consulta tem mais que isto.
+CONTACT_PROFILE_TTL = timedelta(hours=24)
+
+
 async def _enrich_contact(
-    db: AsyncSession, account: InstagramAccount, contact: Contact, token: str
+    db: AsyncSession,
+    account: InstagramAccount,
+    contact: Contact,
+    token: str,
+    force: bool = False,
 ) -> None:
-    """Preenche foto (e username, se faltar) do contato via API. Best-effort."""
-    if contact.profile_pic and contact.username:
-        return
+    """Atualiza @ e foto do contato via API, no máximo uma vez a cada 24 h.
+
+    Best-effort. `profile_synced_at` é gravado também quando a Meta recusa
+    (ex.: quem só comentou, sem consentimento), para não repetir a chamada a
+    cada mensagem. Nunca loga a URL da foto (é assinada).
+    """
+    now = datetime.now(timezone.utc)
+    synced = contact.profile_synced_at
+    if synced is not None and not force:
+        if synced.tzinfo is None:
+            synced = synced.replace(tzinfo=timezone.utc)
+        if now - synced < CONTACT_PROFILE_TTL:
+            return
+    prof: dict = {}
     try:
-        prof = await instagram_api.get_user_profile(contact.ig_user_id, token)
-        await crud.contact.upsert(
-            db,
-            account.ig_user_id,
-            contact.ig_user_id,
-            username=prof.get("username") or contact.username,
-            profile_pic=prof.get("profile_pic"),
-            touch=False,
-        )
+        data = await instagram_api.get_user_profile(contact.ig_user_id, token)
+        prof = data if isinstance(data, dict) else {}
     except Exception as exc:  # noqa: BLE001
-        logger.info("Sem perfil enriquecido p/ %s: %s", contact.ig_user_id, exc)
+        logger.info(
+            "Sem perfil enriquecido p/ %s: %s",
+            contact.ig_user_id,
+            redact_secrets(str(exc)) or type(exc).__name__,
+        )
+        try:
+            await token_service.note_api_error(db, account, exc)
+        except Exception:  # noqa: BLE001
+            logger.exception("Falha ao registrar o erro da Meta.")
+    try:
+        if prof.get("username"):
+            contact.username = prof["username"]
+        if prof.get("profile_pic"):
+            contact.profile_pic = prof["profile_pic"]
+        contact.profile_synced_at = now
+        await db.commit()
+    except Exception:  # noqa: BLE001
+        await db.rollback()
+        logger.exception("Falha ao gravar o perfil do contato %s.", contact.ig_user_id)
 
 
 def _store_body(text: str, buttons: list | None) -> str:

@@ -6,8 +6,10 @@ from pydantic import BaseModel
 
 
 class RunContact(BaseModel):
+    id: int | None = None
     username: str | None = None
-    profile_pic: str | None = None
+    has_avatar: bool = False
+    profile_synced_at: datetime | None = None
 
 
 class FlowRunRead(BaseModel):

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MessagesSquare, Workflow } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import Avatar from "@/components/Avatar";
+import { contactAvatarUrl } from "@/lib/avatar";
 import ConnectNotice from "@/components/ConnectNotice";
 import {
   Button,
@@ -31,7 +32,8 @@ type Contact = {
   id: number;
   ig_user_id: string;
   username: string | null;
-  profile_pic: string | null;
+  has_avatar: boolean;
+  profile_synced_at: string | null;
   last_message_at: string | null;
 };
 type ContactRow = { first_seen: string };
@@ -371,7 +373,7 @@ export default function Home() {
                       href={`/conversas?c=${c.contact.id}`}
                       className="flex h-14 items-center gap-3 px-5 transition-colors duration-150 hover:bg-raised/50"
                     >
-                      <Avatar src={c.contact.profile_pic} name={nameOf(c.contact)} size={32} />
+                      <Avatar src={contactAvatarUrl(c.contact)} name={nameOf(c.contact)} size={32} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-fg">{nameOf(c.contact)}</p>
                         <p className="truncate text-[13px] text-fg-2">

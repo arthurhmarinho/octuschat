@@ -7,6 +7,8 @@ export type Account = {
   username: string | null;
   connected_at: string;
   token_expires_at: string | null;
+  /** Última sincronização do @ e da foto (versão do cache do avatar). */
+  profile_synced_at: string | null;
   /** A Meta recusou o token (ou ele venceu): a conta precisa ser reconectada. */
   needs_reconnect: boolean;
 };

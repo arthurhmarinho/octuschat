@@ -263,6 +263,16 @@ O script imprime uma **senha temporária, uma única vez**, trocada no primeiro
 acesso. `--claim-orphans` só vale com `--admin`; se houver contas sem dono e a
 flag não vier, o script avisa. A migração 0005 não cria usuário.
 
+### @ e foto sempre atualizados
+
+A Meta não avisa quando alguém troca o @, então o backend reconsulta o perfil
+(`services/profile_sync.py`): no callback do OAuth, a cada ~12 h no worker, ao
+listar as contas (se o perfil tiver mais de 6 h) e pelo botão **Atualizar dados
+do perfil** em Configurações (`POST /instagram/accounts/{id}/sync-profile`).
+Contatos são reconsultados a cada 24 h. As fotos são URLs assinadas da Meta que
+expiram, por isso nunca vão para a API nem para log: o front pede a imagem ao
+backend em `GET /instagram/accounts/{id}/avatar` e `GET /contacts/{id}/avatar`.
+
 ### Saúde do token da Meta
 
 A Meta invalida o token se a conta ficar parada por ~60 dias. O backend marca a

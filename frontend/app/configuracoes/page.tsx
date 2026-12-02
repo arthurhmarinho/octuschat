@@ -1,11 +1,13 @@
 "use client";
 
 import AppShell from "@/components/AppShell";
+import { useState } from "react";
 import Avatar from "@/components/Avatar";
+import { accountAvatarUrl } from "@/lib/avatar";
 import ConnectNotice from "@/components/ConnectNotice";
 import PasswordForm from "@/components/PasswordForm";
 import { Button, Card, Note, Spinner, StatusDot } from "@/components/ui";
-import { useAccount } from "@/lib/account";
+import { refreshAccounts, useAccount } from "@/lib/account";
 import { formatDateTime } from "@/lib/format";
 import { useUser } from "@/lib/user";
 
@@ -14,6 +16,25 @@ const CONNECT = "/api/backend/instagram/connect";
 export default function ConfiguracoesPage() {
   const { accounts, resolved } = useAccount();
   const { user } = useUser();
+  const [syncing, setSyncing] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  // Força a consulta de @ e foto na Meta; depois recarrega as contas (e com
+  // elas o seletor da sidebar).
+  async function syncProfile(id: string) {
+    setSyncing(id);
+    setSyncError(null);
+    try {
+      const r = await fetch(`/api/backend/instagram/accounts/${encodeURIComponent(id)}/sync-profile`, {
+        method: "POST",
+      });
+      if (!r.ok) setSyncError("Não consegui consultar o Instagram agora. Tente de novo em instantes.");
+    } catch {
+      setSyncError("Não consegui consultar o Instagram agora. Tente de novo em instantes.");
+    }
+    await refreshAccounts();
+    setSyncing(null);
+  }
 
   return (
     <AppShell title="Configurações">
@@ -61,7 +82,7 @@ export default function ConfiguracoesPage() {
               <ul className="mt-4 divide-y divide-line">
                 {accounts.map((a) => (
                   <li key={a.ig_user_id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0">
-                    <Avatar name={a.username ?? a.ig_user_id} size={40} />
+                    <Avatar src={accountAvatarUrl(a)} name={a.username ?? a.ig_user_id} size={40} />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 text-sm font-medium text-fg">
                         <span className="truncate">{a.username ? `@${a.username}` : a.ig_user_id}</span>
@@ -73,6 +94,14 @@ export default function ConfiguracoesPage() {
                           : `Conectada em ${formatDateTime(a.connected_at)}`}
                       </p>
                     </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={syncing !== null}
+                      onClick={() => syncProfile(a.ig_user_id)}
+                    >
+                      {syncing === a.ig_user_id ? "Atualizando…" : "Atualizar dados do perfil"}
+                    </Button>
                     {/* Link comum: o proxy responde com redirect para a Meta. */}
                     <Button
                       variant={a.needs_reconnect ? "primary" : "secondary"}
@@ -84,6 +113,11 @@ export default function ConfiguracoesPage() {
                   </li>
                 ))}
               </ul>
+              {syncError && (
+                <Note variant="warning" className="mt-4">
+                  {syncError}
+                </Note>
+              )}
               {accounts.some((a) => a.needs_reconnect) && (
                 <Note variant="warning" className="mt-4">
                   O acesso expirou ou foi revogado no Instagram. Reconecte para as automações

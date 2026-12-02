@@ -136,8 +136,10 @@ async def list_runs(
             FlowRunRead(
                 id=r.id,
                 contact=RunContact(
+                    id=c.id if c else None,
                     username=c.username if c else None,
-                    profile_pic=c.profile_pic if c else None,
+                    has_avatar=bool(c and c.profile_pic),
+                    profile_synced_at=c.profile_synced_at if c else None,
                 ),
                 status=r.status,
                 current_node_id=r.current_node_id,
