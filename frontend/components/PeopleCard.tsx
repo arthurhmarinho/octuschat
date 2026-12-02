@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { UserPlus } from "lucide-react";
 import { Button, Card, Field, Input, Note, Spinner, StatusDot, useFeedback } from "@/components/ui";
+import { call, resetUrl, signupUrl } from "@/lib/admin";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 type Status = "pending" | "awaiting_instagram" | "active" | "needs_reconnect";
@@ -38,31 +39,8 @@ const inviteRow = (id: number) => `invite:${id}`;
 const rowKey = (p: Person) =>
   p.kind === "user" ? `user:${p.user_id}` : inviteRow(p.invite_id as number);
 
-const signupUrl = (token: string) => `${window.location.origin}/cadastro?c=${token}`;
-const resetUrl = (token: string) => `${window.location.origin}/redefinir-senha?c=${token}`;
-
 const SIGNUP_NOTE = "Mande para a pessoa. Vale por 7 dias e serve uma vez";
 const RESET_NOTE = "Mande para a pessoa. Vale por 24 horas e serve uma vez";
-
-/** Chama o backend pelo proxy; erro vira exceção com a mensagem para a tela. */
-async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`/api/backend${path}`, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-      cache: "no-store",
-    });
-  } catch {
-    throw new Error("Verifique a conexão e tente de novo");
-  }
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(typeof data.detail === "string" ? data.detail : "Não foi possível concluir");
-  }
-  return (res.status === 204 ? undefined : await res.json()) as T;
-}
 
 function LinkBox({ link }: { link: Link }) {
   const { toast } = useFeedback();
@@ -205,13 +183,6 @@ export default function PeopleCard() {
   const [inviting, setInviting] = useState(false);
   const [link, setLink] = useState<Link | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problems, setProblems] = useState<string[]>([]);
-
-  useEffect(() => {
-    call<{ problems: string[] }>("/admin/diagnostics")
-      .then((r) => setProblems(r.problems))
-      .catch(() => {}); // é só um aviso: a lista segue sem ele
-  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -293,14 +264,6 @@ export default function PeopleCard() {
           </Button>
         )}
       </div>
-
-      {problems.length > 0 && (
-        <Note variant="warning" className="mt-4">
-          {problems.map((p) => (
-            <p key={p}>Configuração do servidor com problema: {p}</p>
-          ))}
-        </Note>
-      )}
 
       {inviting && (
         <InviteForm

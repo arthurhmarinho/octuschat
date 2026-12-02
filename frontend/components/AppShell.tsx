@@ -13,6 +13,7 @@ import {
   Menu,
   MessagesSquare,
   Plus,
+  Shield,
   Users,
   Workflow,
   X,
@@ -22,6 +23,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Avatar from "@/components/Avatar";
 import { Button, IconButton, StatusDot, cx } from "@/components/ui";
 import { useAccount, type Account } from "@/lib/account";
+import { useAdminSummary } from "@/lib/admin";
 import { useUser } from "@/lib/user";
 
 type NavItem = { icon: LucideIcon; label: string; href: string };
@@ -38,7 +40,18 @@ const SOON: NavItem[] = [
   { icon: Bot, label: "IA", href: "/ia" },
 ];
 
-function NavLink({ item, active, muted }: { item: NavItem; active: boolean; muted?: boolean }) {
+function NavLink({
+  item,
+  active,
+  muted,
+  count,
+}: {
+  item: NavItem;
+  active: boolean;
+  muted?: boolean;
+  /** Número discreto ao lado do nome (ex.: pedidos novos). */
+  count?: number;
+}) {
   const { icon: Icon, label, href } = item;
   return (
     <Link
@@ -53,7 +66,15 @@ function NavLink({ item, active, muted }: { item: NavItem; active: boolean; mute
       )}
     >
       <Icon size={16} strokeWidth={1.5} className={active ? "text-fg" : "text-fg-3"} />
-      {label}
+      <span className="flex-1">{label}</span>
+      {!!count && (
+        <span
+          className="text-xs tabular-nums text-fg-3"
+          aria-label={`${count} ${count === 1 ? "pedido novo" : "pedidos novos"}`}
+        >
+          {count}
+        </span>
+      )}
     </Link>
   );
 }
@@ -175,6 +196,7 @@ function AccountSwitcher({ active }: { active: boolean }) {
 
 function Sidebar({ pathname }: { pathname: string }) {
   const { user } = useUser();
+  const { summary } = useAdminSummary(!!user?.is_admin);
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
@@ -205,6 +227,13 @@ function Sidebar({ pathname }: { pathname: string }) {
             <p className="truncate text-[13px] font-medium text-fg">{user.name}</p>
             <p className="truncate text-xs text-fg-3">{user.email}</p>
           </div>
+        )}
+        {user?.is_admin && (
+          <NavLink
+            item={{ icon: Shield, label: "Admin", href: "/admin" }}
+            active={isActive("/admin")}
+            count={summary?.pending_requests}
+          />
         )}
         <AccountSwitcher active={isActive("/configuracoes")} />
         <button
