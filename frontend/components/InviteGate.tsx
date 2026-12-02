@@ -35,7 +35,7 @@ export default function InviteGate({
   return (
     <>
       <p role="alert" className="text-[13px] leading-5 text-fg-2">
-        Este convite não vale mais. Peça um novo a quem te convidou
+        Este convite não vale mais. Peça um novo a quem te convidou.
       </p>
       <Button variant="secondary" href="/login" className="mt-5 w-full">
         Ir para o login
