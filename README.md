@@ -102,7 +102,7 @@ registra em `message_logs` (evita responder 2x).
 Ao subir, o backend confere essas variáveis e registra no log um erro por
 problema encontrado (linhas `Configuração: …`, só com o nome da variável, nunca o
 valor). Ele **não** deixa de subir por isso, para o webhook não sair do ar. O
-admin vê a mesma lista no card **Pessoas** (`GET /admin/diagnostics`).
+admin vê a mesma lista em **Admin → Visão geral** (`GET /admin/diagnostics`).
 
 ### Frontend (`frontend/.env.local` em dev · painel da Vercel em produção)
 
@@ -163,25 +163,59 @@ Não há cadastro aberto: entra quem recebe um **link de convite**, criado pelo
 admin no painel. O backend não envia e-mail — o link é copiado e mandado por
 WhatsApp, DM ou outro canal.
 
+### Rotas do frontend
+
+Slugs em português, minúsculos, sem acento. Coleção no plural, item por id,
+criação em `/nova`. As URLs antigas (`/login`, `/automations`,
+`/automations/new`, `/automations/:id/edit`) redirecionam (308) para as novas.
+
+| Rota | Quem acessa | Conteúdo |
+|---|---|---|
+| `/entrar` | pública | login (antes `/login`) |
+| `/solicitar-acesso` | pública | formulário de pedido de acesso |
+| `/cadastro` | pública | criar conta pelo link de convite |
+| `/redefinir-senha` | pública | redefinir a senha pelo link |
+| `/privacidade`, `/exclusao-de-dados` | pública | URLs registradas na Meta: não mudam |
+| `/` | logado | Início |
+| `/primeiro-acesso`, `/conectar` | logado | troca de senha temporária; assistente do Instagram |
+| `/automacoes`, `/automacoes/nova`, `/automacoes/[id]` | logado | lista, criação e editor (antes `/automations…`) |
+| `/conversas`, `/contatos`, `/disparos`, `/ia`, `/configuracoes` | logado | — |
+| `/admin` | admin | visão geral: números, avisos de configuração, últimos pedidos |
+| `/admin/solicitacoes` | admin | pedidos de acesso (`?status=pending\|approved\|rejected\|all`) |
+| `/admin/pessoas` | admin | usuários e convites; "Convidar pessoa" |
+
+As rotas da API do backend (`/automations`, `/admin/...`, `/access-requests`) e
+as internas do Next (`/api/auth/*`, `/api/backend/*`) não mudam.
+
 ### Convidar alguém
 
 Enquanto o app da Meta estiver em **modo de desenvolvimento**, só conta do
 Instagram adicionada como **Testador do Instagram** (e que aceitou o convite)
 consegue autorizar o app. Quem não é testador vê um erro da própria Meta e não
-volta para o painel. Adicionar o testador é manual, no painel da Meta.
+volta para o painel. Adicionar o testador é manual, no painel da Meta, e o
+backend **não envia e-mail**: o link chega à pessoa pelo dono.
 
-**O dono:**
+**Pelo pedido de acesso (caminho normal):**
 
-1. **Configurações → Pessoas → Convidar pessoa**: nome, e-mail (opcional) e o
-   **@ do Instagram** da pessoa.
-2. **Copiar** o link (`/cadastro?c=…`) e mandar. Ele **aparece só uma vez** (o
-   banco guarda o hash), vale **7 dias** e serve uma vez. Perdeu? **Copiar novo
-   link** gera outro e invalida o anterior.
-3. Na Meta (link **Funções do app na Meta** no próprio card:
-   developers.facebook.com → o app → *Funções* → *Funções*): adicionar o @ como
-   **Testador do Instagram**.
-4. Voltar ao painel e clicar em **Já adicionei**. Até lá, a pessoa vê que está
-   aguardando a liberação.
+1. A pessoa abre `/solicitar-acesso` (divulgue esse link) e informa nome, e-mail
+   e @ do Instagram. Limites: 3 pedidos por hora por IP (só o hash do IP é
+   guardado), honeypot no formulário e teto de 200 pedidos pendentes (acima
+   disso o formulário fecha e o painel avisa). Pedido repetido ou de e-mail que
+   já tem conta responde igual, sem criar nada.
+2. O dono vê os pedidos em **Admin → Solicitações** (a sidebar mostra quantos
+   são novos) e clica **Aprovar**. Isso cria o convite de cadastro já preenchido.
+3. Abre o bloco **Próximos passos**, que aparece **só agora**: (1) adicionar o @
+   como **Testador do Instagram** na Meta (link *Funções do app na Meta*) e
+   clicar **Já adicionei na Meta**; (2) mandar o link com **Enviar por e-mail**
+   (abre o cliente de e-mail com a mensagem pronta), **Copiar mensagem** ou
+   **Copiar link**. O link vale **7 dias** e serve uma vez. Perdeu?
+   **Gerar novo link** invalida o anterior.
+4. A linha mostra o andamento: *novo → aprovado (falta Meta) → aguardando
+   cadastro → conta criada → ativo*, ou *convite venceu*.
+
+**Sem pedido:** **Admin → Pessoas → Convidar pessoa** (nome, e-mail opcional e o
+**@ do Instagram**), para quem não passou pelo formulário. O link e o passo da
+Meta são os mesmos (**Já adicionei** na própria linha).
 
 **A pessoa:** abre o link, cria a conta (senha de pelo menos 10 caracteres) e cai
 no assistente **`/conectar`**:
@@ -200,14 +234,14 @@ Os passos 1 e 4 são marcados pela própria pessoa (a API não informa isso com
 segurança; fica guardado no navegador). Se ela conectar um @ diferente do
 convidado, o assistente avisa, sem bloquear.
 
-No card, cada pessoa aparece como **Convite pendente**, **Aguardando
+Em **Admin → Pessoas**, cada pessoa aparece como **Convite pendente**, **Aguardando
 Instagram**, **Ativa** ou **Precisa reconectar**. Convite vencido sai da lista:
 crie outro. Não há, pelo painel, como excluir usuário nem transferir uma conta do
 Instagram entre usuários.
 
 ### Senha esquecida
 
-**Configurações → Pessoas → Gerar link de redefinição de senha**: link
+**Admin → Pessoas → Gerar link de redefinição de senha**: link
 `/redefinir-senha?c=…`, vale **24 horas** e serve uma vez (gerar outro invalida o
 anterior). Quem o abre define a senha nova e já entra. Sessões abertas em outros
 aparelhos continuam valendo (o cookie não é guardado no banco; para derrubar

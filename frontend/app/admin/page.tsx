@@ -10,7 +10,7 @@ function Stat({ label, value, href }: { label: string; value: number; href: stri
   return (
     <Link href={href} className="group block">
       <Card className="flex h-full flex-col gap-3 transition-colors duration-150 group-hover:border-line-strong">
-        <p className="text-[13px] text-fg-2">{label}</p>
+        <p className="min-h-10 text-[13px] text-fg-2">{label}</p>
         <p className="text-[28px] font-medium leading-none tabular-nums text-fg">{value}</p>
       </Card>
     </Link>
