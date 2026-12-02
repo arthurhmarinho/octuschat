@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Avatar from "@/components/Avatar";
+import { accountAvatarUrl } from "@/lib/avatar";
 import { Button, IconButton, StatusDot, cx } from "@/components/ui";
 import { useAccount, type Account } from "@/lib/account";
 import { useAdminSummary } from "@/lib/admin";
@@ -120,7 +121,7 @@ function AccountSwitcher({ active }: { active: boolean }) {
   const dot = <StatusDot tone={account.needs_reconnect ? "negative" : "positive"} />;
   const label = (
     <>
-      <Avatar name={accountName(account)} size={24} />
+      <Avatar src={accountAvatarUrl(account)} name={accountName(account)} size={24} />
       <span className="min-w-0 flex-1 truncate text-left">{accountName(account)}</span>
       <span title={account.needs_reconnect ? "Reconecte o Instagram" : "Conectada"}>{dot}</span>
     </>

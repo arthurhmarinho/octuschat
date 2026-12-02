@@ -40,6 +40,14 @@ def is_stale(account: InstagramAccount, now: datetime | None = None) -> bool:
     return (now or datetime.now(timezone.utc)) - synced > STALE_AFTER
 
 
+def can_resync(account: InstagramAccount) -> bool:
+    """Evita sincronizar a cada carga do `<img>` (ver `avatar.RESYNC_AFTER_SECONDS`)."""
+    from app.services import avatar
+
+    synced = account.profile_synced_at
+    return synced is None or avatar.older_than_resync(synced)
+
+
 async def sync_account_profile(
     db: AsyncSession,
     account: InstagramAccount,

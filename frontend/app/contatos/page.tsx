@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search, Users, X } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import Avatar from "@/components/Avatar";
+import { contactAvatarUrl } from "@/lib/avatar";
 import { Card, EmptyState, IconButton, Input, Note, SkeletonRows } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { formatDateTime } from "@/lib/format";
@@ -13,7 +14,8 @@ type Contact = {
   id: number;
   ig_user_id: string;
   username: string | null;
-  profile_pic: string | null;
+  has_avatar: boolean;
+  profile_synced_at: string | null;
   first_seen: string;
   last_message_at: string | null;
 };
@@ -137,7 +139,7 @@ export default function ContatosPage() {
                     >
                       <td className="px-5">
                         <div className="flex items-center gap-3">
-                          <Avatar src={c.profile_pic} name={c.username || c.ig_user_id} size={28} />
+                          <Avatar src={contactAvatarUrl(c)} name={c.username || c.ig_user_id} size={28} />
                           {/* Link esticado: a linha abre a conversa com este contato */}
                           <Link
                             href={`/conversas?c=${c.id}`}

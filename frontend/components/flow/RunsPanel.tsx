@@ -3,6 +3,7 @@
 import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import { contactAvatarUrl } from "@/lib/avatar";
 import { EmptyState, IconButton, Note, SkeletonRows, StatusDot, cx } from "@/components/ui";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { NODE_LABEL, nodeById, type FlowGraph } from "@/lib/flowGraph";
@@ -10,7 +11,7 @@ import { History } from "lucide-react";
 
 type Run = {
   id: number;
-  contact: { username: string | null; profile_pic: string | null };
+  contact: { id: number | null; username: string | null; has_avatar: boolean; profile_synced_at: string | null };
   status: "running" | "waiting" | "completed" | "expired" | "failed" | "cancelled";
   current_node_id: string | null;
   waiting_for: "reply" | "timer" | null;
@@ -118,7 +119,7 @@ export default function RunsPanel({
                   )}
                 >
                   <div className="flex items-center gap-2.5">
-                    <Avatar src={r.contact.profile_pic} name={r.contact.username ?? "?"} size={28} />
+                    <Avatar src={contactAvatarUrl(r.contact)} name={r.contact.username ?? "?"} size={28} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-fg">
                         {r.contact.username ? `@${r.contact.username}` : "Contato"}

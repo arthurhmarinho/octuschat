@@ -12,7 +12,9 @@ export default function Avatar({
   name: string;
   size?: number;
 }) {
-  const [broken, setBroken] = useState(false);
+  // Guarda a src que falhou: uma src nova (foto sincronizada) tenta de novo.
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  const broken = brokenSrc === src;
   const initial = name.replace(/^@/, "").charAt(0).toUpperCase() || "?";
 
   if (src && !broken) {
@@ -23,7 +25,7 @@ export default function Avatar({
         alt={name}
         width={size}
         height={size}
-        onError={() => setBroken(true)}
+        onError={() => setBrokenSrc(src ?? null)}
         className="shrink-0 rounded-full object-cover"
         style={{ width: size, height: size }}
       />

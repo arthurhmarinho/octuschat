@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeft, MessagesSquare } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import Avatar from "@/components/Avatar";
+import { contactAvatarUrl } from "@/lib/avatar";
 import { Card, EmptyState, IconButton, Note, SkeletonRows, cx } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { sourceLabel } from "@/lib/automation";
@@ -21,7 +22,8 @@ type Contact = {
   id: number;
   ig_user_id: string;
   username: string | null;
-  profile_pic: string | null;
+  has_avatar: boolean;
+  profile_synced_at: string | null;
   last_message_at: string | null;
 };
 type Conversation = {
@@ -123,7 +125,7 @@ function Conversas() {
                 active ? "bg-raised" : "hover:bg-raised/50"
               )}
             >
-              <Avatar src={c.contact.profile_pic} name={nameOf(c.contact)} size={32} />
+              <Avatar src={contactAvatarUrl(c.contact)} name={nameOf(c.contact)} size={32} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-fg">{nameOf(c.contact)}</p>
                 <p className="truncate text-[13px] text-fg-2">
@@ -151,7 +153,7 @@ function Conversas() {
                 onClick={() => setMobileThread(false)}
                 className="md:hidden"
               />
-              <Avatar src={current.contact.profile_pic} name={nameOf(current.contact)} size={32} />
+              <Avatar src={contactAvatarUrl(current.contact)} name={nameOf(current.contact)} size={32} />
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-fg">{nameOf(current.contact)}</p>
                 <p className="font-mono text-xs text-fg-3">{current.contact.ig_user_id}</p>

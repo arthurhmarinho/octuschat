@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +19,7 @@ from app.core.ownership import owned_account
 from app.crud.account import AccountOwnedByOther
 from app.models.user import User
 from app.schemas.account import AccountRead
-from app.services import instagram_api, profile_sync, token_service
+from app.services import avatar, instagram_api, profile_sync, token_service
 
 logger = logging.getLogger("inboxpilot.instagram")
 router = APIRouter(prefix="/instagram", tags=["instagram"])
@@ -188,6 +189,36 @@ async def sync_profile(
     if not ok:
         raise HTTPException(502, "Não consegui consultar o perfil na Meta agora.")
     return account
+
+
+def _image_response(img: avatar.Fetched) -> Response:
+    if img.data is None:
+        # 404 curto em cache: o front cai na inicial sem martelar o backend.
+        return Response(status_code=404, headers={"Cache-Control": "private, max-age=300"})
+    return Response(
+        content=img.data,
+        media_type=img.content_type,
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
+
+
+@router.get("/accounts/{ig_user_id}/avatar")
+async def account_avatar(
+    ig_user_id: str,
+    user: User = Depends(current_user),
+    db: AsyncSession = Depends(get_session),
+):
+    """Foto da conta, servida pelo backend (a URL da Meta é assinada e expira)."""
+    account = await owned_account(ig_user_id, user, db)
+    img = await avatar.fetch_image(account.profile_picture_url)
+    if img.data is None and (img.expired or not account.profile_picture_url):
+        # URL vencida ou ausente: sincroniza UMA vez e tenta de novo.
+        if profile_sync.can_resync(account):
+            if await profile_sync.sync_account_profile(
+                db, account, timeout=profile_sync.REQUEST_TIMEOUT
+            ):
+                img = await avatar.fetch_image(account.profile_picture_url)
+    return _image_response(img)
 
 
 @router.get("/{account_id}/subscription")
