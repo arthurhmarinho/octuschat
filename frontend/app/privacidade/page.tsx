@@ -26,6 +26,15 @@ export default function PrivacidadePage() {
         </section>
 
         <section>
+          <h2 className="mb-1 font-medium text-fg">Pedido de acesso</h2>
+          <p>
+            O formulário de pedido de acesso coleta nome, e-mail e @ do Instagram, só
+            para avaliar e liberar o acesso ao app. Esses dados podem ser excluídos a
+            pedido.
+          </p>
+        </section>
+
+        <section>
           <h2 className="mb-1 font-medium text-fg">Como usamos</h2>
           <p>
             Usamos esses dados exclusivamente para executar as automações que você

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Card, Field, IconButton, Input } from "@/components/ui";
 
@@ -100,7 +101,13 @@ export default function LoginPage() {
           </Button>
 
           <p className="mt-4 text-[13px] text-fg-3">
-            Recebeu um convite? Abra o link que te mandaram para criar sua conta
+            Não tem acesso?{" "}
+            <Link href="/solicitar-acesso" className="text-fg-2 underline hover:text-fg">
+              Pedir acesso
+            </Link>
+          </p>
+          <p className="mt-1 text-[13px] text-fg-3">
+            Recebeu um convite? Abra o link que te mandaram
           </p>
         </form>
       </Card>
