@@ -36,3 +36,8 @@ class Contact(Base):
     last_inbound_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Última consulta do perfil (@ e foto) na Meta — mesmo quando falhou, para
+    # não repetir a chamada a cada mensagem. A foto expira em dias.
+    profile_synced_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

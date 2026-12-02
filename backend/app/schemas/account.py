@@ -14,6 +14,8 @@ class AccountRead(BaseModel):
     username: str | None
     connected_at: datetime
     token_expires_at: datetime | None = None
+    # Última sincronização do @/foto; o front usa de `?v=` no avatar.
+    profile_synced_at: datetime | None = None
     # Não vai na resposta: só alimenta `needs_reconnect`.
     token_invalid_at: datetime | None = Field(default=None, exclude=True)
 

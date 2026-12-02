@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -37,5 +37,12 @@ class InstagramAccount(Base):
     # Marcada quando a Meta recusa o token (código 190). Limpa ao reconectar ou
     # renovar. A UI usa para pedir "Reconectar".
     token_invalid_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Foto da conta (URL assinada da Meta, expira): nunca vai na API, só é
+    # buscada pelo backend na rota `/avatar`. `profile_synced_at` = última
+    # sincronização de @ + foto com a Meta.
+    profile_picture_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    profile_synced_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

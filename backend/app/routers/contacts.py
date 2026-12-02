@@ -25,7 +25,8 @@ async def list_contacts(
             "id": c.id,
             "ig_user_id": c.ig_user_id,
             "username": c.username,
-            "profile_pic": c.profile_pic,
+            "has_avatar": bool(c.profile_pic),
+            "profile_synced_at": c.profile_synced_at,
             "first_seen": c.first_seen,
             "last_message_at": c.last_message_at,
         }
