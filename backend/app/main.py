@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.config_check import config_problems
 from app.core.log_redaction import install as mask_invite_tokens_in_logs
 from app.routers import (
+    access_requests,
     admin,
     auth,
     automations,
@@ -77,6 +78,7 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(access_requests.router)
 app.include_router(webhooks.router)
 app.include_router(instagram.router)
 app.include_router(automations.router)

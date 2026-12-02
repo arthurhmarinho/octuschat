@@ -1,5 +1,6 @@
 """Regras dos pedidos de acesso (sem banco)."""
 
+import hashlib
 from datetime import datetime, timezone
 from typing import Sequence
 
@@ -46,3 +47,8 @@ def request_stage(
     if invite.revoked_at is not None or invite.expires_at <= now:
         return INVITE_EXPIRED
     return APPROVED_META if invite.meta_tester_added_at is not None else APPROVED_LINK
+
+
+def hash_ip(ip: str, secret: str) -> str:
+    """sha256(ip + segredo): o IP em si nunca é gravado."""
+    return hashlib.sha256(f"{ip}{secret}".encode("utf-8")).hexdigest()
