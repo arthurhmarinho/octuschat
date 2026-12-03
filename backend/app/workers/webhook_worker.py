@@ -13,9 +13,11 @@ instâncias/processos podem rodar juntos sem pegar o mesmo evento.
 
 Tentativas: o engine já trata falhas de envio (grava em message_logs); o que
 chega aqui como exceção é erro inesperado (banco, decifrar token…). Nesses
-casos o evento volta para a fila com backoff, até MAX_ATTEMPTS. Um evento que
-falhou no meio pode ter enviado parte do flow; a mensagem 1 tem idempotência
-(message_logs), os passos seguintes não — por isso poucas tentativas.
+casos o evento volta para a fila com backoff, até MAX_ATTEMPTS. Tentar de novo
+não reenvia: o engine reserva a chave do comentário/`mid` em `message_logs`
+antes do primeiro envio (at-most-once, ver automation_engine). Quebrou antes da
+reserva, a nova tentativa faz o trabalho; depois dela, o que faltava sair se
+perde.
 
 Rate limit: o engine reserva no limitador os envios previstos do evento
 antes de enviar; se ele mandar esperar (`SendDeferred`), o evento volta à

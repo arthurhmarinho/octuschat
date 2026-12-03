@@ -14,12 +14,18 @@ Envio: o 1º envio de um comentário é a private reply (não depende da janela
 de 24h); todos os demais saem pela Send API e exigem a janela de 24h aberta
 (`messenger`). Sem janela, a execução vira `expired` e nada é enviado.
 
-Idempotência e falhas — decisão: **o estado é gravado ANTES de enviar as ações
-do trecho** (at-most-once). Se o processo cair depois de gravar e antes de
-enviar, aquele trecho se perde (nunca sai duplicado); a reentrega do evento não
-reexecuta nada, porque o estado já avançou e a execução ativa é única por
-(automação, contato). `message_logs` continua marcando o comentário/mid que
-iniciou ou retomou a execução.
+Idempotência e falhas — decisão: **tudo é gravado ANTES de enviar**
+(at-most-once):
+
+- o comentário/`mid` que inicia ou retoma a execução é reservado em
+  `message_logs` (`claim`) logo antes do envio; o resultado vem depois
+  (`finish`);
+- o estado da execução é gravado antes das ações do trecho.
+
+Se o processo cair ou algo quebrar depois disso, aquele trecho se perde, mas
+nunca sai duplicado: a nova tentativa do worker (ou o reenvio da Meta) acha a
+chave reservada e não envia nada. Para o contato, uma resposta a menos é melhor
+que a mesma resposta repetida.
 """
 
 import logging
@@ -34,7 +40,7 @@ from app.models.account import InstagramAccount
 from app.models.automation import Automation
 from app.models.contact import Contact
 from app.models.flow_run import FlowRun
-from app.models.message_log import MessageLog
+from app.models.message_log import FAILED, SENT, SKIPPED
 from app.services import flow_runner, instagram_api, messenger, token_service
 from app.services.send_limiter import NoLimit, SendDeferred, SendLimiter
 
@@ -313,6 +319,22 @@ async def _start_run(
     return run, result
 
 
+# ── Idempotência ────────────────────────────────────────────
+
+
+async def _fail_claim(db: AsyncSession, key: str, exc: Exception) -> None:
+    """Marca como `failed` a chave de um envio que quebrou no meio.
+
+    Nunca levanta: quem chama repassa o erro original ao worker.
+    """
+    try:
+        await db.rollback()
+        error = redact_secrets(f"{type(exc).__name__}: {exc}")[:2000]
+        await crud.message_log.finish(db, key, FAILED, error)
+    except Exception:  # noqa: BLE001
+        logger.exception("Falha ao marcar a chave de um disparo interrompido.")
+
+
 # ── Gatilhos ────────────────────────────────────────────────
 
 
@@ -374,14 +396,19 @@ async def process_comment(
     await _enrich_contact(db, account, contact, token)
     outcome.context["username"] = contact.username or from_username or ""
 
-    run, result = await _start_run(
-        db, account, auto, contact, outcome, outcome.context, token,
-        source="comment_reply", trigger_ref=comment_id, comment_id=comment_id,
-    )
+    if not await crud.message_log.claim(db, comment_id, auto.id, from_user):
+        logger.info("Comentário %s já processado, ignorando.", comment_id)
+        return
+    try:
+        run, result = await _start_run(
+            db, account, auto, contact, outcome, outcome.context, token,
+            source="comment_reply", trigger_ref=comment_id, comment_id=comment_id,
+        )
+    except Exception as exc:
+        await _fail_claim(db, comment_id, exc)
+        raise
     if run is None:
-        db.add(MessageLog(automation_id=auto.id, comment_id=comment_id,
-                          recipient_id=from_user, status="skipped", error=None))
-        await db.commit()
+        await crud.message_log.finish(db, comment_id, SKIPPED)
         return
     if result.first_sent:
         logger.info("Automação '%s' disparada para %s.", auto.name, from_user)
@@ -397,16 +424,9 @@ async def process_comment(
             await token_service.note_api_error(db, account, exc)
             logger.warning("Falha na resposta pública: %s", exc)
 
-    db.add(
-        MessageLog(
-            automation_id=auto.id,
-            comment_id=comment_id,
-            recipient_id=from_user,
-            status="sent" if result.first_sent else "failed",
-            error=result.error,
-        )
+    await crud.message_log.finish(
+        db, comment_id, SENT if result.first_sent else FAILED, result.error
     )
-    await db.commit()
 
 
 async def process_inbound_message(
@@ -495,7 +515,9 @@ async def process_inbound_message(
 
     contact = await crud.contact.upsert(db, account_id, sender_id, inbound=True)
     await _enrich_contact(db, account, contact, token_service.read_token(account))
-    await crud.message.create(db, account_id, contact.id, "in", inbound_text, source)
+    await crud.message.create(
+        db, account_id, contact.id, "in", inbound_text, source, mid=mid
+    )
     logger.info("%s recebida de %s registrada.", kind, sender_id)
 
     # ── 1. Retomada por resposta ──
@@ -506,19 +528,20 @@ async def process_inbound_message(
         if waiting.status != "waiting" or waiting.waiting_for != "reply":
             return
         reply_outcome.context["username"] = contact.username or reply_outcome.context.get("username", "")
-        result = await _step(
-            db, account, waiting, reply_outcome, token, contact=contact, source=source
-        )
-        db.add(
-            MessageLog(
-                automation_id=waiting.automation_id,
-                comment_id=mid or f"reply:{sender_id}:{waiting.id}",
-                recipient_id=sender_id,
-                status="sent" if result.error is None else "failed",
-                error=result.error,
+        key = mid or f"reply:{sender_id}:{waiting.id}"
+        if not await crud.message_log.claim(db, key, waiting.automation_id, sender_id):
+            logger.info("Resposta de %s já processada, ignorando.", sender_id)
+            return
+        try:
+            result = await _step(
+                db, account, waiting, reply_outcome, token, contact=contact, source=source
             )
+        except Exception as exc:
+            await _fail_claim(db, key, exc)
+            raise
+        await crud.message_log.finish(
+            db, key, SENT if result.error is None else FAILED, result.error
         )
-        await db.commit()
         return
 
     # ── 2. Gatilhos ──
@@ -526,24 +549,26 @@ async def process_inbound_message(
         return
     token = await token_service.get_valid_token(db, account)
     outcome.context["username"] = contact.username or ""
-    run, result = await _start_run(
-        db, account, auto, contact, outcome, outcome.context, token,
-        source=source, trigger_ref=mid,
-    )
+    key = mid or f"dm:{sender_id}:{contact.id}"
+    if not await crud.message_log.claim(db, key, auto.id, sender_id):
+        logger.info("Mensagem de %s já processada, ignorando.", sender_id)
+        return
+    try:
+        run, result = await _start_run(
+            db, account, auto, contact, outcome, outcome.context, token,
+            source=source, trigger_ref=mid,
+        )
+    except Exception as exc:
+        await _fail_claim(db, key, exc)
+        raise
     if run is None:
+        await crud.message_log.finish(db, key, SKIPPED)
         return
     if result.first_sent:
         logger.info("Automação de DM '%s' disparada para %s.", auto.name, sender_id)
-    db.add(
-        MessageLog(
-            automation_id=auto.id,
-            comment_id=mid or f"dm:{sender_id}:{contact.id}",
-            recipient_id=sender_id,
-            status="sent" if result.first_sent else "failed",
-            error=result.error,
-        )
+    await crud.message_log.finish(
+        db, key, SENT if result.first_sent else FAILED, result.error
     )
-    await db.commit()
 
 
 # ── Retomada pelo worker (timeouts e atrasos) ───────────────
