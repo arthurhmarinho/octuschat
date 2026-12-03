@@ -41,3 +41,9 @@ class Contact(Base):
     profile_synced_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+    @property
+    def avatar_pending(self) -> bool:
+        """Sem foto e sem consulta registrada: vale pedir a rota `/avatar`,
+        que consulta a Meta."""
+        return self.profile_pic is None and self.profile_synced_at is None

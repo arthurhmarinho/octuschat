@@ -116,6 +116,34 @@ def _store_body_quick(text: str, replies: list[dict]) -> str:
     return f"{text}\n\n" + " ".join(f"[{r['title']}]" for r in replies)
 
 
+# `payload` das mensagens enviadas: a estrutura que o painel usa para desenhar
+# a mensagem como o Instagram. `text` segue sendo a versão legível.
+
+
+def _web_buttons(buttons: list | None) -> list[dict]:
+    """Botões de link, no formato guardado (mesmo filtro de `embed_buttons`)."""
+    return [
+        {"label": b["label"], "url": b["url"]}
+        for b in buttons or []
+        if (b.get("type") or "web_url") == "web_url" and b.get("url")
+    ]
+
+
+def _text_payload(text: str, buttons: list | None) -> dict:
+    web = _web_buttons(buttons)
+    if web:
+        return {"kind": "buttons", "text": text, "buttons": web}
+    return {"kind": "text", "text": text}
+
+
+def _quick_payload(text: str, replies: list[dict]) -> dict:
+    return {
+        "kind": "quick_replies",
+        "text": text,
+        "replies": [{"title": r["title"]} for r in replies],
+    }
+
+
 @dataclass
 class RunResult:
     first_sent: bool = False
@@ -209,23 +237,37 @@ async def _send_actions(
             if kind == "send_text":
                 text, buttons = action["text"], action["buttons"]
                 body = _store_body(text, buttons)
+                payload = _text_payload(text, buttons)
                 if private:
                     sent_text = await messenger.send_private_reply(
                         account.ig_user_id, comment_id, text, buttons, token
                     )
                     if sent_text != text:  # caiu no fallback (links embutidos)
                         body = sent_text
+                        payload = {
+                            "kind": "text",
+                            "text": sent_text,
+                            "fallback": "buttons_as_text",
+                            "buttons": _web_buttons(buttons),
+                        }
                 else:
                     await messenger.send_dm(account.ig_user_id, contact, text, buttons, token)
             elif kind == "send_quick_replies":
                 text, replies = action["text"], action["replies"]
                 body = _store_body_quick(text, replies)
+                payload = _quick_payload(text, replies)
                 if private:
                     with_replies = await messenger.send_private_reply_quick_replies(
                         account.ig_user_id, comment_id, text, replies, token
                     )
                     if not with_replies:
                         body = text
+                        payload = {
+                            "kind": "text",
+                            "text": text,
+                            "fallback": "quick_replies_dropped",
+                            "replies": payload["replies"],
+                        }
                         await crud.flow_run.save(db, run, last_error=FALLBACK_QR_ERROR)
                 else:
                     await messenger.send_dm_quick_replies(
@@ -233,6 +275,7 @@ async def _send_actions(
                     )
             elif kind == "send_image":
                 body = f"[imagem] {action['url']}"
+                payload = {"kind": "image", "url": action["url"]}
                 await messenger.send_dm_image(account.ig_user_id, contact, action["url"], token)
             else:  # tipo de ação desconhecido: ignora
                 logger.warning("Ação desconhecida: %s", kind)
@@ -256,7 +299,9 @@ async def _send_actions(
         if i == 0:
             result.first_sent = True
         result.sent += 1
-        await crud.message.create(db, account.ig_user_id, contact.id, "out", body, source)
+        await crud.message.create(
+            db, account.ig_user_id, contact.id, "out", body, source, payload=payload
+        )
     return result
 
 
@@ -481,6 +526,8 @@ async def process_inbound_message(
 
     already = bool(mid) and await crud.message_log.exists_for_comment(db, mid)
     existing = await crud.contact.find(db, account_id, sender_id)
+    # Lido ANTES do upsert, que devolve o mesmo objeto já com `last_inbound_at`.
+    first_dm = existing is None or existing.last_inbound_at is None
 
     # Decide (sem efeitos) o que vai acontecer — o limitador pode adiar o
     # evento, e aí ele é reprocessado do zero.
@@ -514,9 +561,15 @@ async def process_inbound_message(
                 await _reserve(limiter, account_id, outcome, private_reply=False, window_open=True)
 
     contact = await crud.contact.upsert(db, account_id, sender_id, inbound=True)
-    await _enrich_contact(db, account, contact, token_service.read_token(account))
+    # A 1ª DM é quando o consentimento passa a existir: quem só tinha comentado
+    # teve a consulta recusada há pouco e não pode esperar o TTL de 24h.
+    await _enrich_contact(
+        db, account, contact, token_service.read_token(account),
+        force=first_dm and (not contact.profile_pic or not contact.username),
+    )
     await crud.message.create(
-        db, account_id, contact.id, "in", inbound_text, source, mid=mid
+        db, account_id, contact.id, "in", inbound_text, source, mid=mid,
+        payload={"kind": "story_mention"} if is_story_mention else None,
     )
     logger.info("%s recebida de %s registrada.", kind, sender_id)
 

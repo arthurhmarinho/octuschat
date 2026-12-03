@@ -6,6 +6,7 @@ import { MessagesSquare, Workflow } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import Avatar from "@/components/Avatar";
 import { contactAvatarUrl } from "@/lib/avatar";
+import { previewText, toView, type Message } from "@/lib/messageView";
 import ConnectNotice from "@/components/ConnectNotice";
 import {
   Button,
@@ -33,11 +34,11 @@ type Contact = {
   ig_user_id: string;
   username: string | null;
   has_avatar: boolean;
+  avatar_pending: boolean;
   profile_synced_at: string | null;
   last_message_at: string | null;
 };
 type ContactRow = { first_seen: string };
-type Message = { id: number; direction: "in" | "out"; text: string; source: string; created_at: string };
 type Conversation = { contact: Contact; messages: Message[] };
 
 type Data = {
@@ -378,7 +379,7 @@ export default function Home() {
                         <p className="truncate text-sm font-medium text-fg">{nameOf(c.contact)}</p>
                         <p className="truncate text-[13px] text-fg-2">
                           {last.direction === "out" ? "Você: " : ""}
-                          {last.text}
+                          {previewText(toView(last))}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">

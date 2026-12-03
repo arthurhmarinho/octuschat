@@ -11,7 +11,7 @@ import { History } from "lucide-react";
 
 type Run = {
   id: number;
-  contact: { id: number | null; username: string | null; has_avatar: boolean; profile_synced_at: string | null };
+  contact: { id: number | null; username: string | null; has_avatar: boolean; avatar_pending: boolean; profile_synced_at: string | null };
   status: "running" | "waiting" | "completed" | "expired" | "failed" | "cancelled";
   current_node_id: string | null;
   waiting_for: "reply" | "timer" | null;

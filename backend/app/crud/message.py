@@ -15,6 +15,7 @@ async def create(
     text: str,
     source: str,
     mid: str | None = None,
+    payload: dict | None = None,
 ) -> Message:
     """Grava a mensagem na conversa.
 
@@ -27,6 +28,7 @@ async def create(
         direction=direction,
         text=text,
         source=source,
+        payload=payload,
     )
     if not mid:
         msg = Message(**values)

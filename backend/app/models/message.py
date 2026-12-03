@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -28,6 +29,10 @@ class Message(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     # `mid` da Meta, só nas recebidas por DM.
     mid: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Estrutura da mensagem como o Instagram a mostra (botões, respostas
+    # rápidas, imagem, fallback). Nulo nas recebidas e nas gravadas antes da
+    # migração 0011; `text` continua sendo a versão legível.
+    payload: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     # comment_reply | dm | broadcast
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
