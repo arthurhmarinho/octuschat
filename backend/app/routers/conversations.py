@@ -34,12 +34,15 @@ async def list_conversations(
                     "avatar_pending": c.avatar_pending,
                     "profile_synced_at": c.profile_synced_at,
                     "last_message_at": c.last_message_at,
+                    # Base da janela de 24h mostrada no cabeçalho da conversa.
+                    "last_inbound_at": c.last_inbound_at,
                 },
                 "messages": [
                     {
                         "id": m.id,
                         "direction": m.direction,
                         "text": m.text,
+                        "payload": m.payload,
                         "source": m.source,
                         "created_at": m.created_at,
                     }
