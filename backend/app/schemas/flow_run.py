@@ -9,6 +9,7 @@ class RunContact(BaseModel):
     id: int | None = None
     username: str | None = None
     has_avatar: bool = False
+    avatar_pending: bool = False
     profile_synced_at: datetime | None = None
 
 

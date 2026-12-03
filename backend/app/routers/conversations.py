@@ -31,6 +31,7 @@ async def list_conversations(
                     "ig_user_id": c.ig_user_id,
                     "username": c.username,
                     "has_avatar": bool(c.profile_pic),
+                    "avatar_pending": c.avatar_pending,
                     "profile_synced_at": c.profile_synced_at,
                     "last_message_at": c.last_message_at,
                 },

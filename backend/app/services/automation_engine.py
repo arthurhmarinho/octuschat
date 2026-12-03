@@ -481,6 +481,8 @@ async def process_inbound_message(
 
     already = bool(mid) and await crud.message_log.exists_for_comment(db, mid)
     existing = await crud.contact.find(db, account_id, sender_id)
+    # Lido ANTES do upsert, que devolve o mesmo objeto já com `last_inbound_at`.
+    first_dm = existing is None or existing.last_inbound_at is None
 
     # Decide (sem efeitos) o que vai acontecer — o limitador pode adiar o
     # evento, e aí ele é reprocessado do zero.
@@ -514,7 +516,12 @@ async def process_inbound_message(
                 await _reserve(limiter, account_id, outcome, private_reply=False, window_open=True)
 
     contact = await crud.contact.upsert(db, account_id, sender_id, inbound=True)
-    await _enrich_contact(db, account, contact, token_service.read_token(account))
+    # A 1ª DM é quando o consentimento passa a existir: quem só tinha comentado
+    # teve a consulta recusada há pouco e não pode esperar o TTL de 24h.
+    await _enrich_contact(
+        db, account, contact, token_service.read_token(account),
+        force=first_dm and (not contact.profile_pic or not contact.username),
+    )
     await crud.message.create(
         db, account_id, contact.id, "in", inbound_text, source, mid=mid
     )

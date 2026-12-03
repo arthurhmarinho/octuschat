@@ -139,6 +139,7 @@ async def list_runs(
                     id=c.id if c else None,
                     username=c.username if c else None,
                     has_avatar=bool(c and c.profile_pic),
+                    avatar_pending=bool(c and c.avatar_pending),
                     profile_synced_at=c.profile_synced_at if c else None,
                 ),
                 status=r.status,
