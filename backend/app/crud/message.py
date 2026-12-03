@@ -1,6 +1,7 @@
 """Operações de banco para mensagens."""
 
-from sqlalchemy import select
+from sqlalchemy import select, text as sql_text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.message import Message
@@ -13,18 +14,42 @@ async def create(
     direction: str,
     text: str,
     source: str,
+    mid: str | None = None,
 ) -> Message:
-    msg = Message(
+    """Grava a mensagem na conversa.
+
+    Com `mid` (recebida por DM), a mesma mensagem não entra duas vezes: se a
+    conta já a tem, devolve a que existe.
+    """
+    values = dict(
         account_id=account_id,
         contact_id=contact_id,
         direction=direction,
         text=text,
         source=source,
     )
-    db.add(msg)
+    if not mid:
+        msg = Message(**values)
+        db.add(msg)
+        await db.commit()
+        await db.refresh(msg)
+        return msg
+
+    stmt = (
+        pg_insert(Message)
+        .values(mid=mid, **values)
+        .on_conflict_do_nothing(
+            index_elements=["account_id", "mid"],
+            index_where=sql_text("mid IS NOT NULL"),
+        )
+        .returning(Message.id)
+    )
+    await db.execute(stmt)
     await db.commit()
-    await db.refresh(msg)
-    return msg
+    result = await db.execute(
+        select(Message).where(Message.account_id == account_id, Message.mid == mid)
+    )
+    return result.scalar_one()
 
 
 async def list_by_contact(db: AsyncSession, contact_id: int) -> list[Message]:

@@ -515,7 +515,9 @@ async def process_inbound_message(
 
     contact = await crud.contact.upsert(db, account_id, sender_id, inbound=True)
     await _enrich_contact(db, account, contact, token_service.read_token(account))
-    await crud.message.create(db, account_id, contact.id, "in", inbound_text, source)
+    await crud.message.create(
+        db, account_id, contact.id, "in", inbound_text, source, mid=mid
+    )
     logger.info("%s recebida de %s registrada.", kind, sender_id)
 
     # ── 1. Retomada por resposta ──
