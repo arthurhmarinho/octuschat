@@ -11,6 +11,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 
+PROCESSING = "processing"  # chave reservada, envio em andamento (ou interrompido)
+SENT = "sent"
+FAILED = "failed"
+SKIPPED = "skipped"
+
 
 class MessageLog(Base):
     __tablename__ = "message_logs"
@@ -25,7 +30,7 @@ class MessageLog(Base):
         String(255), unique=True, index=True, nullable=False
     )
     recipient_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    # processing (chave reservada) | sent | failed | skipped
+    # PROCESSING | SENT | FAILED | SKIPPED
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
