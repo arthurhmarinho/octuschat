@@ -1,18 +1,40 @@
 """Operações de banco para automações."""
 
+import unicodedata
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.automation import Automation, TriggerType
-
-
-def _excluded(auto: Automation, lowered: str) -> bool:
-    """True se o texto contém alguma palavra de exclusão da automação."""
-    if not auto.exclude_keywords:
-        return False
-    blocked = [w.strip().lower() for w in auto.exclude_keywords.split(",") if w.strip()]
-    return any(w in lowered for w in blocked)
 from app.schemas.automation import AutomationCreate, AutomationUpdate
+
+
+def _normalize(text: str | None) -> str:
+    """Sem acentos e sem diferença de maiúsculas, para comparar texto."""
+    decomposed = unicodedata.normalize("NFKD", (text or "").casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def _keywords(raw: str | None) -> list[str]:
+    """Lista gravada como "a, b, c" → palavras normalizadas, sem as vazias."""
+    words = (_normalize(w).strip() for w in (raw or "").split(","))
+    return [w for w in words if w]
+
+
+def _contains_any(raw: str | None, text: str | None) -> bool:
+    """True se qualquer palavra da lista `raw` estiver contida no texto."""
+    normalized = _normalize(text)
+    return any(w in normalized for w in _keywords(raw))
+
+
+def _matches_keyword(auto: Automation, text: str | None) -> bool:
+    """True se o texto contém qualquer palavra-chave da automação."""
+    return _contains_any(auto.keyword, text)
+
+
+def _excluded(auto: Automation, text: str | None) -> bool:
+    """True se o texto contém alguma palavra de exclusão da automação."""
+    return _contains_any(auto.exclude_keywords, text)
 
 
 def _graph_json(graph) -> dict:
@@ -91,7 +113,6 @@ async def find_matching(
     )
     candidates = list(result.scalars().all())
 
-    lowered = (text or "").lower()
     matches: list[Automation] = []
     for auto in candidates:
         # "Próxima publicação" ainda não vinculada não dispara em post algum.
@@ -99,13 +120,12 @@ async def find_matching(
             continue
         if auto.post_id and auto.post_id != post_id:
             continue
-        if _excluded(auto, lowered):
+        if _excluded(auto, text):
             continue
         if auto.trigger == TriggerType.COMMENT_ANY:
             matches.append(auto)
-        elif auto.trigger == TriggerType.COMMENT_KEYWORD and auto.keyword:
-            if auto.keyword.lower() in lowered:
-                matches.append(auto)
+        elif auto.trigger == TriggerType.COMMENT_KEYWORD and _matches_keyword(auto, text):
+            matches.append(auto)
     return matches
 
 
@@ -122,15 +142,13 @@ async def find_matching_dm(
         )
     )
     candidates = list(result.scalars().all())
-    lowered = (text or "").lower()
 
     keyword_matches = [
         a
         for a in candidates
         if a.trigger == TriggerType.DM_KEYWORD
-        and a.keyword
-        and not _excluded(a, lowered)
-        and a.keyword.lower() in lowered
+        and _matches_keyword(a, text)
+        and not _excluded(a, text)
     ]
     if keyword_matches:
         return keyword_matches
@@ -139,7 +157,7 @@ async def find_matching_dm(
     return [
         a
         for a in candidates
-        if a.trigger == TriggerType.DM_ANY and not _excluded(a, lowered)
+        if a.trigger == TriggerType.DM_ANY and not _excluded(a, text)
     ]
 
 
@@ -157,20 +175,15 @@ async def find_matching_story(
         )
     )
     candidates = list(result.scalars().all())
-    lowered = (text or "").lower()
 
     keyword_matches = [
-        a
-        for a in candidates
-        if a.keyword
-        and not _excluded(a, lowered)
-        and a.keyword.lower() in lowered
+        a for a in candidates if _matches_keyword(a, text) and not _excluded(a, text)
     ]
     if keyword_matches:
         return keyword_matches
 
     # Sem keyword = qualquer resposta ao story (respeitando exclusão).
-    return [a for a in candidates if not a.keyword and not _excluded(a, lowered)]
+    return [a for a in candidates if not _keywords(a.keyword) and not _excluded(a, text)]
 
 
 async def find_matching_story_mention(
