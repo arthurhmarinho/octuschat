@@ -15,6 +15,7 @@ type Contact = {
   ig_user_id: string;
   username: string | null;
   has_avatar: boolean;
+  avatar_pending: boolean;
   profile_synced_at: string | null;
   first_seen: string;
   last_message_at: string | null;

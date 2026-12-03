@@ -18,10 +18,17 @@ export function accountAvatarUrl(a: {
   return withVersion(`${BASE}/instagram/accounts/${encodeURIComponent(a.ig_user_id)}/avatar`, a.profile_synced_at);
 }
 
-/** `null` quando o contato não tem foto (vai direto para a inicial, sem pedir). */
+/**
+ * `null` quando o contato não tem foto (vai direto para a inicial, sem pedir).
+ * `avatar_pending`: ainda sem foto e sem consulta; pedir a rota faz o backend
+ * consultar a Meta.
+ */
 export function contactAvatarUrl(
-  c: { id?: number | null; has_avatar?: boolean; profile_synced_at?: string | null } | null | undefined,
+  c:
+    | { id?: number | null; has_avatar?: boolean; avatar_pending?: boolean; profile_synced_at?: string | null }
+    | null
+    | undefined,
 ): string | null {
-  if (!c || c.id == null || !c.has_avatar) return null;
+  if (!c || c.id == null || !(c.has_avatar || c.avatar_pending)) return null;
   return withVersion(`${BASE}/contacts/${c.id}/avatar`, c.profile_synced_at);
 }
