@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -10,6 +10,13 @@ from app.core.database import Base
 
 class Message(Base):
     __tablename__ = "messages"
+    __table_args__ = (
+        # A mesma DM recebida não entra duas vezes (o worker pode tentar de novo).
+        Index(
+            "uq_messages_account_mid", "account_id", "mid",
+            unique=True, postgresql_where=text("mid IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     account_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
@@ -19,6 +26,8 @@ class Message(Base):
     # "out" = enviada pela conta | "in" = recebida do contato
     direction: Mapped[str] = mapped_column(String(3), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    # `mid` da Meta, só nas recebidas por DM.
+    mid: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # comment_reply | dm | broadcast
     source: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

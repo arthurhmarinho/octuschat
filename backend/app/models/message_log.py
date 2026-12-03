@@ -1,7 +1,7 @@
 """Registro de mensagens disparadas — auditoria e idempotência.
 
-Evita responder o mesmo comentário duas vezes (a Meta pode reenviar o
-webhook) e dá histórico para o dashboard.
+Evita responder o mesmo comentário ou DM duas vezes (a Meta pode reenviar o
+webhook e o worker tenta de novo) e dá histórico para o dashboard.
 """
 
 from datetime import datetime
@@ -19,12 +19,14 @@ class MessageLog(Base):
     automation_id: Mapped[int | None] = mapped_column(
         ForeignKey("automations.id", ondelete="SET NULL"), nullable=True
     )
-    # comment_id é único para garantir idempotência por comentário.
+    # Chave de idempotência, única: id do comentário ou `mid` da DM (o `mid` da
+    # Meta passa de 100 caracteres).
     comment_id: Mapped[str] = mapped_column(
-        String(64), unique=True, index=True, nullable=False
+        String(255), unique=True, index=True, nullable=False
     )
     recipient_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    status: Mapped[str] = mapped_column(String(32), nullable=False)  # sent | failed
+    # processing (chave reservada) | sent | failed | skipped
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

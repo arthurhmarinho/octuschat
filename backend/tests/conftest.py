@@ -14,6 +14,10 @@ def fernet_key(monkeypatch) -> str:
 
 import os
 
+# `mid` do tamanho dos de verdade (a Meta manda mais de 100 caracteres). Com ids
+# curtos como "m1", os testes não viam o disparo repetido.
+LONG_MID = "aWdfZAG1faXRlbToxOklHTWVzc2FnZAUlEOjE3ODQx" + "A" * 120
+
 TEST_DB = os.environ.get("TEST_DATABASE_URL")
 requires_pg = pytest.mark.skipif(not TEST_DB, reason="TEST_DATABASE_URL não definida")
 
