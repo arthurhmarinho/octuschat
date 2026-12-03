@@ -269,9 +269,23 @@ A Meta não avisa quando alguém troca o @, então o backend reconsulta o perfil
 (`services/profile_sync.py`): no callback do OAuth, a cada ~12 h no worker, ao
 listar as contas (se o perfil tiver mais de 6 h) e pelo botão **Atualizar dados
 do perfil** em Configurações (`POST /instagram/accounts/{id}/sync-profile`).
-Contatos são reconsultados a cada 24 h. As fotos são URLs assinadas da Meta que
-expiram, por isso nunca vão para a API nem para log: o front pede a imagem ao
-backend em `GET /instagram/accounts/{id}/avatar` e `GET /contacts/{id}/avatar`.
+Contatos são reconsultados a cada 24 h, e também na **primeira DM** de quem só
+tinha comentado (antes dela a Meta recusa o perfil por falta de consentimento).
+As fotos são URLs assinadas da Meta que expiram, por isso nunca vão para a API
+nem para log: o front pede a imagem ao backend em
+`GET /instagram/accounts/{id}/avatar` e `GET /contacts/{id}/avatar`. A API marca
+com `avatar_pending` o contato sem foto que ainda não foi consultado: pedir a
+rota faz a consulta.
+
+### Conversas
+
+Cada mensagem enviada grava, além do texto legível (`messages.text`), a
+estrutura que saiu (`messages.payload`): botões, respostas rápidas, imagem e, se
+a Meta recusou o formato, o fallback. `/conversas` desenha a mensagem como no
+Instagram, nas cores do painel; **Detalhes** mostra as URLs, o tipo e o aviso de
+fallback. Mensagens anteriores ao `payload` são interpretadas pelo texto
+(`frontend/lib/messageView.ts`; casos em
+`node scripts/check-message-view.mjs`, a partir de `frontend/`).
 
 ### Saúde do token da Meta
 

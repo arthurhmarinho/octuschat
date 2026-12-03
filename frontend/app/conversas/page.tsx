@@ -196,7 +196,13 @@ function Conversas() {
                 onClick={() => setMobileThread(false)}
                 className="md:hidden"
               />
-              <Avatar src={contactAvatarUrl(current.contact)} name={nameOf(current.contact)} size={32} />
+              {/* `key`: sem ela a foto do contato anterior fica até a nova carregar. */}
+              <Avatar
+                key={current.contact.id}
+                src={contactAvatarUrl(current.contact)}
+                name={nameOf(current.contact)}
+                size={32}
+              />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-fg">{nameOf(current.contact)}</p>
                 <div className="flex flex-wrap items-center gap-x-3 text-xs text-fg-3">

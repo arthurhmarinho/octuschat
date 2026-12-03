@@ -142,15 +142,15 @@ function ButtonRow({
 }
 
 /**
- * URL sem o `https://`, cortada, completa no `title`. Não empurra a largura do
- * balão (`w-0 min-w-full`): ocupa o que o texto e os rótulos deixarem, com um
- * mínimo legível. `link` quando não está dentro de um link.
+ * URL sem o `https://`, cortada, completa no `title`. Ocupa a largura do balão
+ * sem esticá-lo (`w-0 min-w-full`), com um mínimo legível. `link` quando não
+ * está dentro de um link.
  */
 function Url({ url, link, className }: { url: string; link?: boolean; className: string }) {
   const cls = cx("block w-0 min-w-full truncate font-mono text-xs", className);
   const short = url.replace(/^https?:\/\//, "");
   return (
-    <span className="block w-64 max-w-full">
+    <span className="block min-w-[min(16rem,50vw)] self-stretch">
       {link ? (
         <a href={url} target="_blank" rel="noopener noreferrer" title={url} className={cx(cls, "hover:text-fg")}>
           {short}
