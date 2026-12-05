@@ -29,11 +29,14 @@ def hdr(uid):
 async def world(pg_sessions, monkeypatch, fernet_key):
     monkeypatch.setattr(settings, "api_secret", SECRET)
     profile_sync._failed_at.clear()
-    cdn = {"hits": [], "big": False, "ctype": "image/png"}
+    cdn = {"hits": [], "big": False, "ctype": "image/png", "in_transaction": []}
+    sessions = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         cdn["hits"].append(url)
+        # A sessão do pedido em curso está com conexão presa durante o download?
+        cdn["in_transaction"].append(sessions[-1].in_transaction())
         if "sig=old" in url:
             return httpx.Response(403)
         body = PNG * 400_000 if cdn["big"] else PNG
@@ -57,6 +60,7 @@ async def world(pg_sessions, monkeypatch, fernet_key):
 
     async def override():
         async with pg_sessions() as s:
+            sessions.append(s)
             yield s
 
     app.dependency_overrides[get_session] = override
@@ -155,3 +159,26 @@ async def test_listas_nao_expoem_a_url_da_meta(world):
         assert r.status_code == 200 and "cdn.exemplo" not in r.text and "profile_pic" not in r.text
     r = await world["c"].get("/contacts?account_id=a1", headers=hdr(world["a"].id))
     assert r.json()[0]["has_avatar"] is True
+
+
+@pytest.mark.parametrize(
+    "path,user",
+    [("/instagram/accounts/a1/avatar", "a"), ("/contacts/{ca}/avatar", "a"), ("/contacts/{cb}/avatar", "b")],
+)
+async def test_a_conexao_volta_ao_pool_antes_do_download(world, path, user):
+    """Inclui o caminho de nova sincronização (`ca` tem a URL vencida)."""
+    r = await world["c"].get(path.format(**world["ids"]), headers=hdr(world[user].id))
+    assert r.status_code == 200
+    assert world["cdn"]["in_transaction"] and not any(world["cdn"]["in_transaction"])
+
+
+async def test_avatar_repetido_nao_volta_a_cdn(world):
+    path = f"/contacts/{world['ids']['cb']}/avatar"
+    first = await world["c"].get(path, headers=hdr(world["b"].id))
+    second = await world["c"].get(path, headers=hdr(world["b"].id))
+    assert first.content == second.content == PNG
+    assert second.headers["content-type"] == "image/png"
+    assert world["cdn"]["hits"] == [NEW]
+    # o cache não dispensa a checagem de dono
+    alheio = await world["c"].get(path, headers=hdr(world["a"].id))
+    assert alheio.status_code == 404

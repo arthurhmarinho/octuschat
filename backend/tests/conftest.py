@@ -2,6 +2,15 @@ import pytest
 from cryptography.fernet import Fernet
 
 from app.core.config import settings
+from app.services import avatar
+
+
+@pytest.fixture(autouse=True)
+def _cache_de_fotos_vazio():
+    """O cache de imagens é do processo: um teste não pode ver o do outro."""
+    avatar.clear_cache()
+    yield
+    avatar.clear_cache()
 
 
 @pytest.fixture

@@ -210,10 +210,13 @@ async def account_avatar(
 ):
     """Foto da conta, servida pelo backend (a URL da Meta é assinada e expira)."""
     account = await owned_account(ig_user_id, user, db)
-    img = await avatar.fetch_image(account.profile_picture_url)
-    if img.data is None and (img.expired or not account.profile_picture_url):
+    url, resync = account.profile_picture_url, profile_sync.can_resync(account)
+    # Devolve a conexão ao pool antes de ir à rede (ver a rota do contato).
+    await db.commit()
+    img = await avatar.fetch_image(url)
+    if img.data is None and (img.expired or not url):
         # URL vencida ou ausente: sincroniza UMA vez e tenta de novo.
-        if profile_sync.can_resync(account):
+        if resync:
             if await profile_sync.sync_account_profile(
                 db, account, timeout=profile_sync.REQUEST_TIMEOUT
             ):
