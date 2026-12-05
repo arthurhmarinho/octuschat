@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # ── Meta / Instagram Graph API ───────────────────────
     meta_app_id: str = ""
     meta_app_secret: str = ""
+    # Opcional: endereço da página "Funções do app" no painel da Meta, usado só
+    # no link do admin. O ID que vai nele NÃO é o META_APP_ID.
+    meta_roles_url: str = ""
     webhook_verify_token: str = "troque-este-valor"
     oauth_redirect_uri: str = "http://localhost:8000/instagram/callback"
     graph_api_version: str = "v21.0"

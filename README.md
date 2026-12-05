@@ -92,6 +92,7 @@ registra em `message_logs` (evita responder 2x).
 | `API_SECRET` | sim | Segredo compartilhado com o proxy do frontend. Vazio = API recusa tudo |
 | `TOKEN_ENCRYPTION_KEYS` | sim | Chave(s) Fernet dos tokens, separadas por vírgula (a 1ª cifra). **Perder a chave = reconectar o Instagram** |
 | `META_APP_ID` / `META_APP_SECRET` | sim | **ID do app do Instagram** (só números) e a chave dele (o secret também valida o webhook). Ver "Configuração da Meta" |
+| `META_ROLES_URL` | não | Endereço da página **Funções do app** no painel da Meta, para o link do admin. Vazio = o link abre a lista de apps |
 | `WEBHOOK_VERIFY_TOKEN` | sim | Token que você repete no painel da Meta |
 | `OAUTH_REDIRECT_URI` | sim | `https://SEU_BACKEND/instagram/callback` |
 | `FRONTEND_URL` | sim | Para onde o OAuth volta (ex.: `https://seu-app.vercel.app`) |
@@ -445,4 +446,8 @@ A alternativa definitiva é um plano pago do Render, em que a instância não do
 2. Webhook → `https://SEU_BACKEND/webhooks/instagram` com o `WEBHOOK_VERIFY_TOKEN`.
 3. Assine os campos **comments** e **messages**.
 4. Conecte a conta pelo painel: **Configurações → Conectar Instagram**.
-5. Em dev, exponha o backend local com ngrok/cloudflared (a Meta exige HTTPS).
+5. Para o link **Funções do app na Meta** do admin abrir direto na página certa,
+   abra essa página no painel, copie o endereço da barra do navegador e salve em
+   `META_ROLES_URL`. O número nesse endereço é o ID do app da Meta, diferente do
+   `META_APP_ID`.
+6. Em dev, exponha o backend local com ngrok/cloudflared (a Meta exige HTTPS).

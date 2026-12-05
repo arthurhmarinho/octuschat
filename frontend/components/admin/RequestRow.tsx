@@ -62,7 +62,7 @@ export default function RequestRow({
   request: r,
   busy,
   reveal,
-  metaAppId,
+  metaRolesUrl,
   onReveal,
   onUpdated,
   onHideReveal,
@@ -71,7 +71,7 @@ export default function RequestRow({
   request: AccessRequest;
   busy: boolean;
   reveal: Reveal | null;
-  metaAppId: string | null;
+  metaRolesUrl: string | null;
   onReveal: (token: string, request: AccessRequest) => void;
   onUpdated: (request: AccessRequest) => void;
   onHideReveal: () => void;
@@ -199,7 +199,7 @@ export default function RequestRow({
             Adicione <span className="font-medium text-fg">@{r.ig_username}</span> como Testador do
             Instagram em{" "}
             <a
-              href={rolesUrl(metaAppId)}
+              href={rolesUrl(metaRolesUrl)}
               target="_blank"
               rel="noreferrer"
               className="text-fg underline"

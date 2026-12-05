@@ -32,6 +32,9 @@ async def people(world) -> dict:
     return r.json()
 
 
+ROLES_URL = "https://developers.facebook.com/apps/998877665544/roles/roles/?business_id=1"
+
+
 async def test_convite_criado_pela_rota_normaliza_e_cadastra(world):
     created = await invite(world, email="Fulano@X.com")
     assert created["invite"]["ig_username"] == "fulano.ig"
@@ -88,7 +91,8 @@ async def test_convite_duplicado_e_email_de_quem_ja_tem_conta(world):
         assert r.status_code == 409
 
 
-async def test_status_das_pessoas(world):
+async def test_status_das_pessoas(world, monkeypatch):
+    monkeypatch.setattr(settings, "meta_roles_url", ROLES_URL)
     c, admin = world["c"], world["admin"]
     pending = await invite(world, ig="pendente", name="Pendente")
     expired = await invite(world, ig="vencido", name="Vencido")
@@ -104,7 +108,7 @@ async def test_status_das_pessoas(world):
         await crud.account.upsert(db, "orfa", "enc", username="sem_dono")
 
     body = await people(world)
-    assert body["meta_app_id"] == "1234567890"
+    assert body["meta_roles_url"] == ROLES_URL
     by_name = {p["name"]: p for p in body["people"]}
     assert set(by_name) == {"Dono", "Comum", "Aguarda", "Pendente"}  # vencido some
     assert by_name["Dono"]["status"] == "active" and by_name["Dono"]["is_self"] is True
@@ -126,10 +130,16 @@ async def test_status_das_pessoas(world):
     assert by_name["Aguarda"]["meta_tester_added"] is True
 
 
-async def test_meta_app_id_com_cara_errada_nao_vai_na_resposta(world, monkeypatch):
-    monkeypatch.setattr(settings, "meta_app_id", "segredo-colado-no-campo-errado")
+@pytest.mark.parametrize("value", [
+    "",
+    "segredo-colado-no-campo-errado",
+    "http://developers.facebook.com/apps/1/roles/roles/",
+    "https://developers.facebook.com.exemplo.com/segredo-colado",
+])
+async def test_meta_roles_url_fora_do_painel_nao_vai_na_resposta(world, monkeypatch, value):
+    monkeypatch.setattr(settings, "meta_roles_url", value)
     r = await world["c"].get("/admin/people", headers=hdr(world["admin"].id))
-    assert r.json()["meta_app_id"] is None and "segredo-colado" not in r.text
+    assert r.json()["meta_roles_url"] is None and "segredo-colado" not in r.text
 
 
 async def test_renew_invalida_o_token_antigo(world):

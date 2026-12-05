@@ -66,15 +66,14 @@ export type AdminSummary = {
   accounts_needing_reconnect: number;
   config_problems: string[];
   requests_closed: boolean;
-  meta_app_id: string | null;
+  meta_roles_url: string | null;
 };
 
 export const instagramUrl = (ig: string) => `https://www.instagram.com/${ig}/`;
 
-export const rolesUrl = (metaAppId: string | null) =>
-  metaAppId
-    ? `https://developers.facebook.com/apps/${metaAppId}/roles/roles/`
-    : "https://developers.facebook.com/apps/";
+/** Sem META_ROLES_URL no backend, cai na lista de apps da Meta. */
+export const rolesUrl = (metaRolesUrl: string | null) =>
+  metaRolesUrl ?? "https://developers.facebook.com/apps/";
 
 export const MANAGE_ACCESS_URL = "https://www.instagram.com/accounts/manage_access/";
 

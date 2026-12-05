@@ -10,12 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import crud
 from app.core.auth import require_admin
 from app.core.config import settings
-from app.core.config_check import config_problems
+from app.core.config_check import config_problems, safe_meta_roles_url
 from app.core.database import get_session
 from app.models.access_request import APPROVED, REJECTED, AccessRequest
 from app.models.invite import SIGNUP, UserInvite
 from app.models.user import User
-from app.routers.admin import safe_meta_app_id
 from app.schemas.access_request import (
     AccessRequestApproved,
     AccessRequestRead,
@@ -124,7 +123,7 @@ async def summary(db: AsyncSession = Depends(get_session)):
         ),
         config_problems=config_problems(settings),
         requests_closed=pending >= MAX_PENDING,
-        meta_app_id=safe_meta_app_id(),
+        meta_roles_url=safe_meta_roles_url(settings),
     )
 
 

@@ -4,15 +4,13 @@ Tudo aqui exige um admin. Excluir usuário e transferir contas do Instagram
 entre usuários não existem (fora de escopo).
 """
 
-import re
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import crud
 from app.core.auth import require_admin
 from app.core.config import settings
-from app.core.config_check import config_problems
+from app.core.config_check import config_problems, safe_meta_roles_url
 from app.core.database import get_session
 from app.core.invite_fields import InvalidField, clean_email, clean_ig_username, clean_name
 from app.models.invite import RESET, SIGNUP, UserInvite
@@ -102,13 +100,6 @@ async def cancel_invite(invite_id: int, db: AsyncSession = Depends(get_session))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-def safe_meta_app_id() -> str | None:
-    """O ID do app da Meta, só se parecer um ID: um valor errado (um segredo
-    colado no campo errado, por exemplo) não pode aparecer na tela."""
-    app_id = settings.meta_app_id.strip()
-    return app_id if re.fullmatch(r"\d{5,20}", app_id) else None
-
-
 def _user_status(accounts: list[PersonAccount]) -> str:
     if not accounts:
         return "awaiting_instagram"
@@ -171,7 +162,7 @@ async def people(
                 expires_at=invite.expires_at,
             )
         )
-    return PeopleRead(people=items, meta_app_id=safe_meta_app_id())
+    return PeopleRead(people=items, meta_roles_url=safe_meta_roles_url(settings))
 
 
 @router.post("/users/{user_id}/reset-link", response_model=ResetLinkRead)

@@ -154,7 +154,7 @@ function Requests() {
                 request={r}
                 busy={busy === r.id}
                 reveal={reveals[r.id] ?? null}
-                metaAppId={summary?.meta_app_id ?? null}
+                metaRolesUrl={summary?.meta_roles_url ?? null}
                 onReveal={(token, request) =>
                   setReveals((prev) => ({ ...prev, [r.id]: { token, request } }))
                 }

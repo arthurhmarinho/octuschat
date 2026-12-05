@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { UserPlus } from "lucide-react";
 import { Button, Card, Field, Input, Note, Spinner, StatusDot, useFeedback } from "@/components/ui";
-import { call, resetUrl, signupUrl } from "@/lib/admin";
+import { call, resetUrl, signupUrl, rolesUrl } from "@/lib/admin";
 import { formatDate, formatDateTime } from "@/lib/format";
 
 type Status = "pending" | "awaiting_instagram" | "active" | "needs_reconnect";
@@ -23,7 +23,7 @@ type Person = {
   expires_at: string | null;
 };
 
-type People = { people: Person[]; meta_app_id: string | null };
+type People = { people: Person[]; meta_roles_url: string | null };
 
 /** Um link recém-gerado, mostrado na linha de quem ele é. Some ao sair da tela. */
 type Link = { row: string; url: string; note: string };
@@ -247,9 +247,7 @@ export default function PeopleCard() {
       setLink({ row: rowKey(p), url: resetUrl(r.token), note: RESET_NOTE });
     });
 
-  const rolesUrl = data?.meta_app_id
-    ? `https://developers.facebook.com/apps/${data.meta_app_id}/roles/roles/`
-    : "https://developers.facebook.com/apps/";
+  const metaUrl = rolesUrl(data?.meta_roles_url ?? null);
 
   return (
     <Card>
@@ -321,7 +319,7 @@ export default function PeopleCard() {
                     <p>
                       Adicione <span className="font-medium text-fg">@{p.ig_username}</span> como
                       Testador do Instagram em{" "}
-                      <a href={rolesUrl} target="_blank" rel="noreferrer" className="text-fg underline">
+                      <a href={metaUrl} target="_blank" rel="noreferrer" className="text-fg underline">
                         Funções do app na Meta
                       </a>
                     </p>

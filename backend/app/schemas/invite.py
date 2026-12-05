@@ -91,8 +91,8 @@ class PersonRead(BaseModel):
 
 class PeopleRead(BaseModel):
     people: list[PersonRead]
-    # Não é segredo (vai na URL do OAuth). None se não tiver cara de ID.
-    meta_app_id: str | None
+    # META_ROLES_URL. None se vazia ou fora do painel da Meta.
+    meta_roles_url: str | None
 
 
 class ResetLinkRead(BaseModel):

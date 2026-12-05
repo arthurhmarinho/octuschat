@@ -23,6 +23,13 @@ def _fernet_keys_ok(raw: str) -> bool:
     return bool(keys)
 
 
+def safe_meta_roles_url(settings: Settings) -> str | None:
+    """O link do admin para a Meta, só se apontar para o painel dela: outra coisa
+    colada no campo (um segredo, por exemplo) não pode aparecer na tela."""
+    url = settings.meta_roles_url.strip()
+    return url if re.fullmatch(r"https://developers\.(facebook|meta)\.com/\S*", url) else None
+
+
 def config_problems(settings: Settings) -> list[str]:
     problems: list[str] = []
 
@@ -34,6 +41,9 @@ def config_problems(settings: Settings) -> list[str]:
 
     if not settings.meta_app_secret.strip():
         problems.append("META_APP_SECRET está vazio")
+
+    if settings.meta_roles_url.strip() and not safe_meta_roles_url(settings):
+        problems.append("META_ROLES_URL não é um endereço https do painel de desenvolvedores da Meta")
 
     redirect = settings.oauth_redirect_uri
     if settings.is_production and not redirect.startswith("https://"):

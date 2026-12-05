@@ -307,15 +307,18 @@ async def test_resumo_de_um_cenario(world):
     assert s["users_total"] == 2 and s["users_without_instagram"] == 1  # o admin
     assert s["accounts_needing_reconnect"] == 1
     assert s["requests_closed"] is False and isinstance(s["config_problems"], list)
-    assert s["meta_app_id"] == "1234567890"
+    assert s["meta_roles_url"] is None  # sem META_ROLES_URL
 
 
-async def test_resumo_zerado_e_meta_app_id_invalido(world, monkeypatch):
+async def test_resumo_zerado_e_meta_roles_url_invalida(world, monkeypatch):
     from app.core.config import settings
-    monkeypatch.setattr(settings, "meta_app_id", "segredo-colado-errado")
+    monkeypatch.setattr(settings, "meta_roles_url", "segredo-colado-errado")
     s = await summary(world)
     assert s["pending_requests"] == s["approved_waiting_meta"] == s["waiting_signup"] == 0
-    assert s["meta_app_id"] is None and "segredo" not in str(s)
+    assert s["meta_roles_url"] is None and "segredo" not in str(s)
+    url = "https://developers.facebook.com/apps/998877665544/roles/roles/"
+    monkeypatch.setattr(settings, "meta_roles_url", f" {url} ")
+    assert (await summary(world))["meta_roles_url"] == url
 
 
 async def test_resumo_requests_closed_no_limite(world, monkeypatch):

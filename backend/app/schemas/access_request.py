@@ -63,5 +63,5 @@ class AdminSummary(BaseModel):
     config_problems: list[str]
     # True com 200 ou mais pedidos pendentes: o formulário público fecha.
     requests_closed: bool
-    # Não é segredo (vai na URL do OAuth). None se não tiver cara de ID.
-    meta_app_id: str | None
+    # META_ROLES_URL. None se vazia ou fora do painel da Meta.
+    meta_roles_url: str | None

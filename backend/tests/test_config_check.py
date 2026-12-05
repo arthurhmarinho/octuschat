@@ -12,6 +12,7 @@ KEY = Fernet.generate_key().decode()
 VALID = {
     "environment": "production",
     "meta_app_id": "1234567890123456",
+    "meta_roles_url": "",
     "meta_app_secret": "um-segredo-da-meta",
     "oauth_redirect_uri": "https://api.exemplo.com/instagram/callback",
     "webhook_verify_token": "um-token-proprio",
@@ -41,6 +42,7 @@ def test_http_vale_fora_de_producao():
     ({"meta_app_id": "123456789 "}, "META_APP_ID"),
     ({"meta_app_id": "123456789\n"}, "META_APP_ID"),
     ({"meta_app_secret": ""}, "META_APP_SECRET"),
+    ({"meta_roles_url": "https://www.facebook.com/"}, "META_ROLES_URL"),
     ({"oauth_redirect_uri": "http://api.exemplo.com/instagram/callback"}, "OAUTH_REDIRECT_URI"),
     ({"oauth_redirect_uri": "https://api.exemplo.com/callback"}, "OAUTH_REDIRECT_URI"),
     ({"webhook_verify_token": "troque-este-valor"}, "WEBHOOK_VERIFY_TOKEN"),
