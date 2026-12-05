@@ -64,6 +64,8 @@ async def test_health_responde_com_zero_consultas():
 @requires_pg
 async def test_log_de_lentidao_usa_o_modelo_da_rota_sem_query_string(world, monkeypatch, caplog):
     monkeypatch.setattr(timing, "SLOW_MS", -1)
+    # Os testes de migração chamam `fileConfig`, que desliga os loggers já criados.
+    monkeypatch.setattr(timing.logger, "disabled", False)
     caplog.set_level(logging.WARNING, logger="inboxpilot.timing")
     await world["c"].get("/auth/invites/token-super-secreto?x=segredo-na-query", headers={"X-Octus-Secret": SECRET})
     await world["c"].get("/conversations?account_id=conta-na-query", headers={"X-Octus-Secret": SECRET})
