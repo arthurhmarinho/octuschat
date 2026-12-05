@@ -6,6 +6,7 @@ import AuthCard from "@/components/AuthCard";
 import InviteGate from "@/components/InviteGate";
 import NewPasswordFields, { passwordReady } from "@/components/NewPasswordFields";
 import { Button, Field, Input, Spinner } from "@/components/ui";
+import { clearAccountCache } from "@/lib/account";
 import { useInvite, type InviteInfo } from "@/lib/invite";
 import type { User } from "@/lib/user";
 
@@ -39,6 +40,7 @@ function SignupForm({
         body: JSON.stringify({ token, name, email, password }),
       });
       if (res.ok) {
+        clearAccountCache();
         window.location.replace("/conectar");
         return;
       }
@@ -124,7 +126,10 @@ export default function CadastroPage() {
     const ok = await fetch("/api/auth/logout", { method: "POST" })
       .then((r) => r.ok)
       .catch(() => false);
-    if (ok) setCurrent(null);
+    if (ok) {
+      clearAccountCache();
+      setCurrent(null);
+    }
     setLeaving(false);
   }
 

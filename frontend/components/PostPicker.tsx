@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Check, Image as ImageIcon } from "lucide-react";
 import { Field, Input, Spinner, cx } from "@/components/ui";
+import { getJson, useLoad } from "@/lib/useLoad";
 
 type Media = {
   id: string;
@@ -13,8 +13,6 @@ type Media = {
   permalink?: string;
 };
 
-type State = "loading" | "ready" | "empty";
-
 export default function PostPicker({
   accountId,
   value,
@@ -24,27 +22,11 @@ export default function PostPicker({
   value: string;
   onChange: (postId: string) => void;
 }) {
-  const [media, setMedia] = useState<Media[]>([]);
-  const [state, setState] = useState<State>("loading");
-
-  useEffect(() => {
-    let alive = true;
-    fetch(`/api/backend/instagram/${accountId}/media`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data: Media[]) => {
-        if (!alive) return;
-        if (Array.isArray(data) && data.length) {
-          setMedia(data);
-          setState("ready");
-        } else {
-          setState("empty");
-        }
-      })
-      .catch(() => alive && setState("empty"));
-    return () => {
-      alive = false;
-    };
-  }, [accountId]);
+  const { data, loading } = useLoad<Media[]>(accountId, () =>
+    getJson(`/api/backend/instagram/${accountId}/media`),
+  );
+  const media = Array.isArray(data) ? data : [];
+  const state = loading ? "loading" : media.length ? "ready" : "empty";
 
   if (state === "loading") {
     return (

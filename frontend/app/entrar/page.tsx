@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { Button, Card, Field, IconButton, Input } from "@/components/ui";
+import { clearAccountCache } from "@/lib/account";
 
 /** Só aceita caminhos internos no `?next=` (evita open redirect). */
 function safeNext(): string {
@@ -30,6 +31,7 @@ export default function LoginPage() {
       });
       if (res.ok) {
         const data = await res.json().catch(() => ({}));
+        clearAccountCache();
         // Convite novo: a senha é temporária e precisa ser trocada antes de tudo.
         window.location.replace(data.must_change_password ? "/primeiro-acesso" : safeNext());
         return;

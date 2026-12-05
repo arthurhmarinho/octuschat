@@ -5,6 +5,7 @@ import AuthCard from "@/components/AuthCard";
 import InviteGate from "@/components/InviteGate";
 import NewPasswordFields, { passwordReady } from "@/components/NewPasswordFields";
 import { Button } from "@/components/ui";
+import { clearAccountCache } from "@/lib/account";
 import { useInvite, type InviteInfo } from "@/lib/invite";
 
 function ResetForm({
@@ -35,6 +36,7 @@ function ResetForm({
         body: JSON.stringify({ token, password }),
       });
       if (res.ok) {
+        clearAccountCache();
         window.location.replace("/");
         return;
       }

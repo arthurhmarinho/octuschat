@@ -12,6 +12,7 @@ import { useAccount } from "@/lib/account";
 import { sourceLabel } from "@/lib/automation";
 import { dayKey, formatDay, formatRelative, formatTime } from "@/lib/format";
 import { previewText, tappedReply, toView, type Message } from "@/lib/messageView";
+import { getJson, useLoad } from "@/lib/useLoad";
 
 type Contact = {
   id: number;
@@ -76,10 +77,12 @@ function Conversas() {
   const { accountId, resolved } = useAccount();
   const params = useSearchParams();
   const wanted = Number(params.get("c")) || null;
-  const [convos, setConvos] = useState<Conversation[]>([]);
+  const { data, failed, loading: fetching } = useLoad<Conversation[]>(accountId, () =>
+    getJson(`/api/backend/conversations?account_id=${accountId}`),
+  );
+  const convos = data ?? [];
+  const loading = !resolved || fetching;
   const [selected, setSelected] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   // Em telas estreitas só cabe uma coluna: lista ou conversa.
   const [mobileThread, setMobileThread] = useState(wanted != null);
   const [details, setDetails] = useDetails();
@@ -87,33 +90,19 @@ function Conversas() {
   // Quem está no fim da conversa continua no fim quando uma imagem carrega.
   const atBottom = useRef(true);
 
-  useEffect(() => {
-    if (!resolved) return;
-    if (!accountId) {
-      setLoading(false);
-      return;
-    }
-    fetch(`/api/backend/conversations?account_id=${accountId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data: Conversation[]) => {
-        setConvos(data);
-        const target = data.find((c) => c.contact.id === wanted) ?? data[0];
-        if (target) setSelected(target.contact.id);
-      })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-    // `wanted` só vale na abertura da página.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountId, resolved]);
-
-  const current = convos.find((c) => c.contact.id === selected);
+  // A escolhida; sem escolha (ou de outra conta), a pedida em `?c=`, senão a primeira.
+  const current =
+    convos.find((c) => c.contact.id === selected) ??
+    convos.find((c) => c.contact.id === wanted) ??
+    convos[0];
+  const currentId = current?.contact.id;
 
   // Abre sempre na mensagem mais recente.
   useEffect(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
     atBottom.current = true;
-  }, [selected, loading]);
+  }, [currentId, loading]);
 
   if (loading) {
     return (
@@ -122,7 +111,7 @@ function Conversas() {
       </Card>
     );
   }
-  if (error) {
+  if (failed) {
     return (
       <Note variant="warning">
         Não foi possível carregar as conversas. Verifique a conexão e tente de novo
@@ -152,7 +141,7 @@ function Conversas() {
       >
         {convos.map((c) => {
           const last = c.messages[c.messages.length - 1];
-          const active = c.contact.id === selected;
+          const active = c.contact.id === currentId;
           return (
             <button
               key={c.contact.id}

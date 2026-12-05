@@ -112,6 +112,14 @@ export default function AutomationForm({
   // Execução escolhida na aba Execuções: destaca onde ela parou no canvas.
   const [selectedRun, setSelectedRun] = useState<{ id: number; nodeId: string | null } | null>(null);
 
+  // Automação nova: a publicação escolhida é da conta, e não vale em outra (a
+  // lista em cache pode ser corrigida logo depois de a tela abrir).
+  const postAccount = useRef(accountId);
+  useEffect(() => {
+    if (!isEdit && postAccount.current && postAccount.current !== accountId) setPostId("");
+    postAccount.current = accountId;
+  }, [accountId, isEdit]);
+
   // ── Alterações não salvas ──
   // A "foto" inicial é tirada no primeiro render; qualquer diferença depois dela é edição.
   const snapshot = JSON.stringify({

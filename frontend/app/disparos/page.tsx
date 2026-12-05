@@ -1,27 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Send } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import { Button, Card, Field, Note, Textarea } from "@/components/ui";
 import { useAccount } from "@/lib/account";
+import { getJson, useLoad } from "@/lib/useLoad";
 
 export default function DisparosPage() {
   const { accountId, resolved } = useAccount();
-  const [count, setCount] = useState<number | null>(null);
+  const { data, failed, loading } = useLoad<unknown[]>(accountId, () =>
+    getJson(`/api/backend/contacts?account_id=${accountId}`),
+  );
+  // `null` = ainda não se sabe (carregando ou falhou).
+  const count = !resolved || loading || failed ? null : (data?.length ?? 0);
   const [text, setText] = useState("");
-
-  useEffect(() => {
-    if (!resolved) return;
-    if (!accountId) {
-      setCount(0);
-      return;
-    }
-    fetch(`/api/backend/contacts?account_id=${accountId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data: unknown[]) => setCount(data.length))
-      .catch(() => setCount(0));
-  }, [accountId, resolved]);
 
   return (
     <AppShell title="Disparos">

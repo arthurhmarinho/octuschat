@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, Users, X } from "lucide-react";
 import AppShell from "@/components/AppShell";
@@ -9,6 +9,7 @@ import { contactAvatarUrl } from "@/lib/avatar";
 import { Card, EmptyState, IconButton, Input, Note, SkeletonRows } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { formatDateTime } from "@/lib/format";
+import { getJson, useLoad } from "@/lib/useLoad";
 
 type Contact = {
   id: number;
@@ -23,23 +24,12 @@ type Contact = {
 
 export default function ContatosPage() {
   const { accountId, resolved } = useAccount();
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const { data, failed: error, loading: fetching } = useLoad<Contact[]>(accountId, () =>
+    getJson(`/api/backend/contacts?account_id=${accountId}`),
+  );
+  const contacts = useMemo(() => data ?? [], [data]);
+  const loading = !resolved || fetching;
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    if (!resolved) return;
-    if (!accountId) {
-      setLoading(false);
-      return;
-    }
-    fetch(`/api/backend/contacts?account_id=${accountId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data: Contact[]) => setContacts(data))
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, [accountId, resolved]);
 
   const shown = useMemo(() => {
     const q = query.trim().replace(/^@/, "").toLowerCase();

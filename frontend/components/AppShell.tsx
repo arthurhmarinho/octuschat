@@ -23,7 +23,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Avatar from "@/components/Avatar";
 import { accountAvatarUrl } from "@/lib/avatar";
 import { Button, IconButton, StatusDot, cx } from "@/components/ui";
-import { useAccount, type Account } from "@/lib/account";
+import { clearAccountCache, useAccount, type Account } from "@/lib/account";
 import { useAdminSummary } from "@/lib/admin";
 import { useUser } from "@/lib/user";
 
@@ -203,6 +203,7 @@ function Sidebar({ pathname }: { pathname: string }) {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    clearAccountCache();
     window.location.replace("/entrar");
   }
 
