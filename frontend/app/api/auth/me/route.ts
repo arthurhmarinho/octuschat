@@ -1,6 +1,13 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { SECRET_HEADER, USER_HEADER, backendBase } from "@/lib/backend";
+import {
+  SECRET_HEADER,
+  SLOW_DETAIL,
+  USER_HEADER,
+  backendBase,
+  backendTimeout,
+  isTimeout,
+} from "@/lib/backend";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -22,11 +29,14 @@ export async function GET() {
     const upstream = await fetch(`${backendBase()}/auth/me`, {
       headers: { [SECRET_HEADER]: secret, [USER_HEADER]: String(session.uid) },
       cache: "no-store",
+      signal: backendTimeout(),
     });
-    return NextResponse.json(await upstream.json().catch(() => ({})), {
-      status: upstream.status,
-    });
-  } catch {
-    return NextResponse.json({ detail: "Backend indisponível" }, { status: 502 });
+    // Numa resposta boa, corpo que não chega é falha, não um usuário vazio.
+    const body = upstream.ok ? await upstream.json() : await upstream.json().catch(() => ({}));
+    return NextResponse.json(body, { status: upstream.status });
+  } catch (err) {
+    return isTimeout(err)
+      ? NextResponse.json({ detail: SLOW_DETAIL }, { status: 504 })
+      : NextResponse.json({ detail: "Backend indisponível" }, { status: 502 });
   }
 }

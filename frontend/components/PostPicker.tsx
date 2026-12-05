@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Image as ImageIcon } from "lucide-react";
+import LoadError from "@/components/LoadError";
 import { Field, Input, Spinner, cx } from "@/components/ui";
 import { getJson, useLoad } from "@/lib/useLoad";
 
@@ -22,7 +23,7 @@ export default function PostPicker({
   value: string;
   onChange: (postId: string) => void;
 }) {
-  const { data, loading } = useLoad<Media[]>(accountId, () =>
+  const { data, failed, loading, retry } = useLoad<Media[]>(accountId, () =>
     getJson(`/api/backend/instagram/${accountId}/media`),
   );
   const media = Array.isArray(data) ? data : [];
@@ -38,18 +39,25 @@ export default function PostPicker({
 
   if (state === "empty") {
     return (
-      <Field
-        label="ID da publicação"
-        htmlFor="post-id"
-        hint="Não foi possível carregar suas publicações. Cole o ID de uma publicação para continuar"
-      >
-        <Input
-          id="post-id"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="17912345678901234"
-        />
-      </Field>
+      <div className="space-y-3">
+        {failed && <LoadError message="Não foi possível carregar suas publicações" onRetry={retry} />}
+        <Field
+          label="ID da publicação"
+          htmlFor="post-id"
+          hint={
+            failed
+              ? "Ou cole o ID de uma publicação para continuar"
+              : "Nenhuma publicação encontrada. Cole o ID de uma publicação para continuar"
+          }
+        >
+          <Input
+            id="post-id"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="17912345678901234"
+          />
+        </Field>
+      </div>
     );
   }
 

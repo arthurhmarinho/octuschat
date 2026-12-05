@@ -141,6 +141,11 @@ export function retryAccounts(): Promise<void> {
   return refreshAccounts();
 }
 
+/** Junto de outro "Tentar de novo": reconfere as contas se a busca delas falhou. */
+export function revalidateAccounts(): void {
+  if (state.failed) void refreshAccounts();
+}
+
 export function setAccountId(id: string): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, id);

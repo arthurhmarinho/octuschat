@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import AppShell from "@/components/AppShell";
+import LoadError from "@/components/LoadError";
 import { Button, EmptyState, Skeleton, cx } from "@/components/ui";
-import { useUser } from "@/lib/user";
+import { retryUser, useUser } from "@/lib/user";
 
 const TABS = [
   { href: "/admin", label: "Visão geral" },
@@ -16,7 +17,7 @@ const TABS = [
 
 /** Área só do dono. O backend responde 403 a quem não é admin; aqui é só a tela. */
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  const { user, resolved } = useUser();
+  const { user, resolved, failed } = useUser();
   const pathname = usePathname();
 
   return (
@@ -26,6 +27,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <Skeleton className="h-8 w-72" />
           <Skeleton className="h-32 w-full" />
         </div>
+      ) : failed && !user ? (
+        <LoadError message="Não foi possível falar com o servidor" onRetry={() => void retryUser()} />
       ) : !user?.is_admin ? (
         <EmptyState
           icon={ShieldAlert}

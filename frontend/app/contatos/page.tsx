@@ -4,10 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, Users, X } from "lucide-react";
 import AppShell from "@/components/AppShell";
+import LoadError, { AccountsError } from "@/components/LoadError";
 import Avatar from "@/components/Avatar";
 import { contactAvatarUrl } from "@/lib/avatar";
-import { Card, EmptyState, IconButton, Input, Note, SkeletonRows } from "@/components/ui";
-import { useAccount } from "@/lib/account";
+import { Card, EmptyState, IconButton, Input, SkeletonRows } from "@/components/ui";
+import { revalidateAccounts, useAccount } from "@/lib/account";
 import { formatDateTime } from "@/lib/format";
 import { getJson, useLoad } from "@/lib/useLoad";
 
@@ -23,12 +24,13 @@ type Contact = {
 };
 
 export default function ContatosPage() {
-  const { accountId, resolved } = useAccount();
-  const { data, failed: error, loading: fetching } = useLoad<Contact[]>(accountId, () =>
+  const { accountId, resolved, unavailable } = useAccount();
+  const { data, failed, loading: fetching, retry } = useLoad<Contact[]>(accountId, () =>
     getJson(`/api/backend/contacts?account_id=${accountId}`),
   );
   const contacts = useMemo(() => data ?? [], [data]);
   const loading = !resolved || fetching;
+  const error = unavailable || failed;
   const [query, setQuery] = useState("");
 
   const shown = useMemo(() => {
@@ -55,11 +57,19 @@ export default function ContatosPage() {
         </Card>
       )}
 
-      {!loading && error && (
-        <Note variant="warning">
-          Não foi possível carregar seus contatos. Verifique a conexão e tente de novo
-        </Note>
-      )}
+      {!loading &&
+        error &&
+        (unavailable ? (
+          <AccountsError />
+        ) : (
+          <LoadError
+            message="Não foi possível carregar seus contatos. Verifique a conexão"
+            onRetry={() => {
+              revalidateAccounts();
+              retry();
+            }}
+          />
+        ))}
 
       {!loading && !error && contacts.length === 0 && (
         <Card padding="none">

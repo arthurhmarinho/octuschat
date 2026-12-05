@@ -3,23 +3,35 @@
 import { useState } from "react";
 import { Send } from "lucide-react";
 import AppShell from "@/components/AppShell";
+import LoadError, { AccountsError } from "@/components/LoadError";
 import { Button, Card, Field, Note, Textarea } from "@/components/ui";
-import { useAccount } from "@/lib/account";
+import { revalidateAccounts, useAccount } from "@/lib/account";
 import { getJson, useLoad } from "@/lib/useLoad";
 
 export default function DisparosPage() {
-  const { accountId, resolved } = useAccount();
-  const { data, failed, loading } = useLoad<unknown[]>(accountId, () =>
+  const { accountId, resolved, unavailable } = useAccount();
+  const { data, failed, loading, retry } = useLoad<unknown[]>(accountId, () =>
     getJson(`/api/backend/contacts?account_id=${accountId}`),
   );
   // `null` = ainda não se sabe (carregando ou falhou).
-  const count = !resolved || loading || failed ? null : (data?.length ?? 0);
+  const count = !resolved || loading || unavailable || failed ? null : (data?.length ?? 0);
   const [text, setText] = useState("");
 
   return (
     <AppShell title="Disparos">
       <div className="max-w-2xl space-y-4">
         <p className="text-sm text-fg-2">Envie uma mensagem para vários contatos de uma vez</p>
+
+        {unavailable && <AccountsError />}
+        {failed && (
+          <LoadError
+            message="Não foi possível contar seus contatos. Verifique a conexão"
+            onRetry={() => {
+              revalidateAccounts();
+              retry();
+            }}
+          />
+        )}
 
         <Card className="space-y-4">
           <Field label="Mensagem" htmlFor="broadcast">

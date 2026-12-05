@@ -9,6 +9,7 @@ import RunsPanel from "@/components/flow/RunsPanel";
 import { useFlowHistory } from "@/components/flow/useFlowHistory";
 import { validateGraph } from "@/components/flow/validateGraph";
 import PostPicker from "@/components/PostPicker";
+import { AccountsError } from "@/components/LoadError";
 import {
   Button,
   Card,
@@ -95,7 +96,7 @@ export default function AutomationForm({
 }) {
   const router = useRouter();
   const { toast, confirm } = useFeedback();
-  const { account, accountId } = useAccount();
+  const { account, accountId, unavailable } = useAccount();
   const start = initial ?? EMPTY;
   const isEdit = automationId != null;
 
@@ -278,6 +279,8 @@ export default function AutomationForm({
       action={saveButton}
     >
       <div className="space-y-8">
+        {unavailable && <AccountsError />}
+
         {/* ── Gatilho (recolhível) ── */}
         <section>
           <button

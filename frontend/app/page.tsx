@@ -7,6 +7,7 @@ import Avatar from "@/components/Avatar";
 import { contactAvatarUrl } from "@/lib/avatar";
 import { previewText, toView, type Message } from "@/lib/messageView";
 import ConnectNotice from "@/components/ConnectNotice";
+import LoadError, { AccountsError } from "@/components/LoadError";
 import {
   Button,
   Card,
@@ -17,7 +18,7 @@ import {
   StatusDot,
   cx,
 } from "@/components/ui";
-import { useAccount } from "@/lib/account";
+import { revalidateAccounts, useAccount } from "@/lib/account";
 import { TRIGGER_TEXT, sourceLabel, type Trigger } from "@/lib/automation";
 import { dayKey, formatDate, formatRelative } from "@/lib/format";
 import { getJson, useLoad } from "@/lib/useLoad";
@@ -229,9 +230,7 @@ function SectionHead({ title, href, linkLabel = "Ver todas" }: { title: string; 
 export default function Home() {
   const { account, resolved, unavailable } = useAccount();
   const accountId = account?.ig_user_id ?? null;
-  const { data, failed, loading } = useLoad<Data>(accountId, () => loadHome(accountId!));
-  // Sem as contas não dá para distinguir "sem conta" de "sem resposta".
-  const serverDown = unavailable || failed;
+  const { data, failed, loading, retry } = useLoad<Data>(accountId, () => loadHome(accountId!));
 
   if (!resolved || loading) {
     return (
@@ -248,12 +247,21 @@ export default function Home() {
     );
   }
 
-  if (serverDown) {
+  // Sem as contas não dá para distinguir "sem conta" de "sem resposta".
+  if (unavailable || failed) {
     return (
       <AppShell title="Início">
-        <Note variant="warning">
-          Não foi possível falar com o servidor. Tente de novo em alguns segundos
-        </Note>
+        {unavailable ? (
+          <AccountsError />
+        ) : (
+          <LoadError
+            message="Não foi possível carregar o Início. Verifique a conexão"
+            onRetry={() => {
+              revalidateAccounts();
+              retry();
+            }}
+          />
+        )}
       </AppShell>
     );
   }

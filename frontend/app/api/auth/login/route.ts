@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { failDelay, setSessionCookie } from "@/lib/authServer";
-import { SECRET_HEADER, backendBase } from "@/lib/backend";
+import { SECRET_HEADER, backendBase, backendTimeout, isTimeout } from "@/lib/backend";
 
 export const runtime = "nodejs";
 
@@ -37,28 +37,35 @@ export async function POST(req: Request) {
   if (!email || !password) return fail();
 
   let upstream: Response;
+  let user: { id: number; must_change_password: boolean } | null = null;
   try {
     upstream = await fetch(`${backendBase()}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json", [SECRET_HEADER]: apiSecret },
       body: JSON.stringify({ email, password }),
       cache: "no-store",
+      signal: backendTimeout(),
     });
-  } catch {
-    return NextResponse.json(
-      { detail: "Não foi possível entrar. Verifique a conexão" },
-      { status: 502 },
-    );
+    if (upstream.ok) user = await upstream.json();
+  } catch (err) {
+    return isTimeout(err)
+      ? NextResponse.json(
+          { detail: "O servidor demorou para responder. Tente entrar de novo" },
+          { status: 504 },
+        )
+      : NextResponse.json(
+          { detail: "Não foi possível entrar. Verifique a conexão" },
+          { status: 502 },
+        );
   }
   if (upstream.status === 401) return fail();
-  if (!upstream.ok) {
+  if (!user) {
     return NextResponse.json(
       { detail: "Não foi possível entrar. Tente de novo em instantes" },
       { status: 502 },
     );
   }
 
-  const user = (await upstream.json()) as { id: number; must_change_password: boolean };
   const res = NextResponse.json({ ok: true, must_change_password: user.must_change_password });
   await setSessionCookie(res, sessionSecret, user.id);
   return res;

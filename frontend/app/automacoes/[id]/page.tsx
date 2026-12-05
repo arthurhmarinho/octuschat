@@ -2,7 +2,8 @@
 
 import { useParams } from "next/navigation";
 import AppShell from "@/components/AppShell";
-import { Card, Note, Skeleton } from "@/components/ui";
+import LoadError from "@/components/LoadError";
+import { Card, Skeleton } from "@/components/ui";
 import AutomationForm, { type AutomationInitial } from "@/components/AutomationForm";
 import { getJson, useLoad } from "@/lib/useLoad";
 import type { Trigger } from "@/lib/automation";
@@ -36,14 +37,15 @@ async function loadAutomation(id: number): Promise<AutomationInitial> {
 export default function EditAutomationPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const { data: initial, failed: error } = useLoad(id, () => loadAutomation(id));
+  const { data: initial, failed: error, retry } = useLoad(id, () => loadAutomation(id));
 
   if (error) {
     return (
       <AppShell title="Editar automação">
-        <Note variant="warning">
-          Não foi possível carregar esta automação. Verifique a conexão e tente de novo
-        </Note>
+        <LoadError
+          message="Não foi possível carregar esta automação. Verifique a conexão"
+          onRetry={retry}
+        />
       </AppShell>
     );
   }

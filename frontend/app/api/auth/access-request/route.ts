@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { failDelay } from "@/lib/authServer";
-import { SECRET_HEADER, backendBase } from "@/lib/backend";
+import { SECRET_HEADER, backendBase, backendTimeout, isTimeout } from "@/lib/backend";
 
 export const runtime = "nodejs";
 
@@ -55,13 +55,19 @@ export async function POST(req: Request) {
         message: str(body.message) || null,
       }),
       cache: "no-store",
+      signal: backendTimeout(),
     });
-  } catch {
+  } catch (err) {
     await failDelay();
-    return NextResponse.json(
-      { detail: "Não foi possível enviar. Verifique a conexão" },
-      { status: 502 },
-    );
+    return isTimeout(err)
+      ? NextResponse.json(
+          { detail: "O servidor demorou para responder. Tente enviar de novo" },
+          { status: 504 },
+        )
+      : NextResponse.json(
+          { detail: "Não foi possível enviar. Verifique a conexão" },
+          { status: 502 },
+        );
   }
 
   if (upstream.ok) return NextResponse.json({ ok: true }, { status: 202 });

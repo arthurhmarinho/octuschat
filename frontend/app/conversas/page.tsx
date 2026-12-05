@@ -4,11 +4,12 @@ import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, MessagesSquare } from "lucide-react";
 import AppShell from "@/components/AppShell";
+import LoadError, { AccountsError } from "@/components/LoadError";
 import Avatar from "@/components/Avatar";
 import MessageBubble from "@/components/conversation/MessageBubble";
 import { contactAvatarUrl } from "@/lib/avatar";
-import { Card, EmptyState, IconButton, Note, Segmented, SkeletonRows, cx } from "@/components/ui";
-import { useAccount } from "@/lib/account";
+import { Card, EmptyState, IconButton, Segmented, SkeletonRows, cx } from "@/components/ui";
+import { revalidateAccounts, useAccount } from "@/lib/account";
 import { sourceLabel } from "@/lib/automation";
 import { dayKey, formatDay, formatRelative, formatTime } from "@/lib/format";
 import { previewText, tappedReply, toView, type Message } from "@/lib/messageView";
@@ -74,10 +75,10 @@ const joins = (a: Message, b: Message) =>
   Math.abs(+new Date(b.created_at) - +new Date(a.created_at)) <= 5 * 60000;
 
 function Conversas() {
-  const { accountId, resolved } = useAccount();
+  const { accountId, resolved, unavailable } = useAccount();
   const params = useSearchParams();
   const wanted = Number(params.get("c")) || null;
-  const { data, failed, loading: fetching } = useLoad<Conversation[]>(accountId, () =>
+  const { data, failed, loading: fetching, retry } = useLoad<Conversation[]>(accountId, () =>
     getJson(`/api/backend/conversations?account_id=${accountId}`),
   );
   const convos = data ?? [];
@@ -111,11 +112,16 @@ function Conversas() {
       </Card>
     );
   }
+  if (unavailable) return <AccountsError />;
   if (failed) {
     return (
-      <Note variant="warning">
-        Não foi possível carregar as conversas. Verifique a conexão e tente de novo
-      </Note>
+      <LoadError
+        message="Não foi possível carregar as conversas. Verifique a conexão"
+        onRetry={() => {
+          revalidateAccounts();
+          retry();
+        }}
+      />
     );
   }
   if (convos.length === 0) {

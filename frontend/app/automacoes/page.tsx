@@ -4,19 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Workflow } from "lucide-react";
 import AppShell from "@/components/AppShell";
+import LoadError, { AccountsError } from "@/components/LoadError";
 import {
   Button,
   Card,
   EmptyState,
   IconButton,
   KeywordTokens,
-  Note,
   SkeletonRows,
   Toggle,
   cx,
   useFeedback,
 } from "@/components/ui";
-import { useAccount } from "@/lib/account";
+import { revalidateAccounts, useAccount } from "@/lib/account";
 import { TRIGGER_TEXT, type Trigger } from "@/lib/automation";
 import { getJson, useLoad } from "@/lib/useLoad";
 
@@ -50,14 +50,15 @@ function messageCount(a: Automation): number {
 }
 
 export default function AutomationsPage() {
-  const { accountId, resolved } = useAccount();
+  const { accountId, resolved, unavailable } = useAccount();
   const { toast, confirm } = useFeedback();
-  const { data, failed, loading, update } = useLoad<Automation[]>(accountId, () =>
+  const { data, failed, loading, retry, update } = useLoad<Automation[]>(accountId, () =>
     getJson(`/api/backend/automations?account_id=${accountId}`),
   );
   const [busy, setBusy] = useState<number | null>(null);
   const items = data ?? [];
-  const state: LoadState = !resolved || loading ? "loading" : failed ? "error" : "ready";
+  const state: LoadState =
+    !resolved || loading ? "loading" : unavailable || failed ? "error" : "ready";
 
   async function toggleEnabled(a: Automation) {
     setBusy(a.id);
@@ -112,11 +113,18 @@ export default function AutomationsPage() {
         </Card>
       )}
 
-      {state === "error" && (
-        <Note variant="warning">
-          Não foi possível carregar suas automações. Verifique a conexão e tente de novo
-        </Note>
-      )}
+      {state === "error" &&
+        (unavailable ? (
+          <AccountsError />
+        ) : (
+          <LoadError
+            message="Não foi possível carregar suas automações. Verifique a conexão"
+            onRetry={() => {
+              revalidateAccounts();
+              retry();
+            }}
+          />
+        ))}
 
       {state === "ready" && items.length === 0 && (
         <Card padding="none">

@@ -9,7 +9,14 @@
 
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
-import { SECRET_HEADER, USER_HEADER, backendBase } from "@/lib/backend";
+import {
+  SECRET_HEADER,
+  SLOW_DETAIL,
+  USER_HEADER,
+  backendBase,
+  backendTimeout,
+  isTimeout,
+} from "@/lib/backend";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -59,9 +66,12 @@ async function proxy(
       // Redirects (ex.: /instagram/connect → tela da Meta) vão para o browser.
       redirect: "manual",
       cache: "no-store",
+      signal: backendTimeout(),
     });
-  } catch {
-    return NextResponse.json({ detail: "Backend indisponível" }, { status: 502 });
+  } catch (err) {
+    return isTimeout(err)
+      ? NextResponse.json({ detail: SLOW_DETAIL }, { status: 504 })
+      : NextResponse.json({ detail: "Backend indisponível" }, { status: 502 });
   }
 
   // Server-Timing: `proxy` é a ida e volta Vercel → Render; `app` e `db`, que
