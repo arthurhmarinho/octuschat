@@ -9,7 +9,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.core.config_check import config_problems
+from app.core.database import engine
 from app.core.log_redaction import install as mask_invite_tokens_in_logs
+from app.core.timing import ServerTimingMiddleware
+from app.core.timing import instrument as count_queries
 from app.routers import (
     access_requests,
     admin,
@@ -29,6 +32,7 @@ logging.basicConfig(level=logging.INFO)
 # (ex.: troca/renovação de token). Só avisos e erros.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 mask_invite_tokens_in_logs()
+count_queries(engine.sync_engine)
 logger = logging.getLogger("inboxpilot")
 
 
@@ -75,6 +79,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# O último registrado fica por fora: o tempo medido inclui os demais.
+app.add_middleware(ServerTimingMiddleware)
 
 app.include_router(health.router)
 app.include_router(auth.router)
