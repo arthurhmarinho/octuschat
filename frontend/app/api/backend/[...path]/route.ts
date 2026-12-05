@@ -9,7 +9,14 @@
 
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
-import { SECRET_HEADER, USER_HEADER, backendBase } from "@/lib/backend";
+import {
+  SECRET_HEADER,
+  SLOW_DETAIL,
+  USER_HEADER,
+  backendBase,
+  backendTimeout,
+  isTimeout,
+} from "@/lib/backend";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 export const runtime = "nodejs";
@@ -19,7 +26,7 @@ export const dynamic = "force-dynamic";
 const FORWARD_REQ = ["content-type", "accept"];
 // Headers da resposta repassados ao browser (content-encoding/length ficam de
 // fora: o fetch já descomprimiu o corpo).
-const FORWARD_RES = ["content-type", "location", "cache-control"];
+const FORWARD_RES = ["content-type", "location", "cache-control", "server-timing"];
 
 async function proxy(
   req: NextRequest,
@@ -50,6 +57,7 @@ async function proxy(
 
   const hasBody = !["GET", "HEAD"].includes(req.method);
   let upstream: Response;
+  const started = performance.now();
   try {
     upstream = await fetch(target, {
       method: req.method,
@@ -58,16 +66,23 @@ async function proxy(
       // Redirects (ex.: /instagram/connect → tela da Meta) vão para o browser.
       redirect: "manual",
       cache: "no-store",
+      signal: backendTimeout(),
     });
-  } catch {
-    return NextResponse.json({ detail: "Backend indisponível" }, { status: 502 });
+  } catch (err) {
+    return isTimeout(err)
+      ? NextResponse.json({ detail: SLOW_DETAIL }, { status: 504 })
+      : NextResponse.json({ detail: "Backend indisponível" }, { status: 502 });
   }
 
+  // Server-Timing: `proxy` é a ida e volta Vercel → Render; `app` e `db`, que
+  // vêm do backend, são o tempo lá dentro.
+  const roundTrip = performance.now() - started;
   const resHeaders = new Headers();
   for (const h of FORWARD_RES) {
     const v = upstream.headers.get(h);
     if (v) resHeaders.set(h, v);
   }
+  resHeaders.append("server-timing", `proxy;dur=${roundTrip.toFixed(1)}`);
   const noBody = upstream.status === 204 || upstream.status === 304;
   return new NextResponse(noBody ? null : upstream.body, {
     status: upstream.status,

@@ -10,3 +10,10 @@ export function backendBase(): string {
 export const SECRET_HEADER = "X-Octus-Secret";
 /** Header com o id do usuário da sessão (só o servidor do Next o define). */
 export const USER_HEADER = "X-Octus-User";
+
+/** Quanto o Next espera o backend. Sem limite, a tela ficaria no skeleton. */
+export const BACKEND_TIMEOUT_MS = 25_000;
+export const backendTimeout = () => AbortSignal.timeout(BACKEND_TIMEOUT_MS);
+export const isTimeout = (err: unknown) => (err as { name?: string })?.name === "TimeoutError";
+/** `detail` do 504, quando não há mensagem mais específica. */
+export const SLOW_DETAIL = "O servidor demorou para responder. Tente de novo";

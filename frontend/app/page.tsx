@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MessagesSquare, Workflow } from "lucide-react";
 import AppShell from "@/components/AppShell";
@@ -8,6 +7,7 @@ import Avatar from "@/components/Avatar";
 import { contactAvatarUrl } from "@/lib/avatar";
 import { previewText, toView, type Message } from "@/lib/messageView";
 import ConnectNotice from "@/components/ConnectNotice";
+import LoadError, { AccountsError } from "@/components/LoadError";
 import {
   Button,
   Card,
@@ -18,9 +18,10 @@ import {
   StatusDot,
   cx,
 } from "@/components/ui";
-import { useAccount } from "@/lib/account";
+import { revalidateAccounts, useAccount } from "@/lib/account";
 import { TRIGGER_TEXT, sourceLabel, type Trigger } from "@/lib/automation";
 import { dayKey, formatDate, formatRelative } from "@/lib/format";
+import { getJson, useLoad } from "@/lib/useLoad";
 
 type Automation = {
   id: number;
@@ -72,10 +73,14 @@ function deltaText(current: number, previous: number): string {
 
 const nameOf = (c: Contact) => (c.username ? `@${c.username}` : `usuário ${c.ig_user_id}`);
 
-async function getJson<T>(url: string): Promise<T> {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(String(r.status));
-  return r.json();
+async function loadHome(accountId: string): Promise<Data> {
+  const q = `account_id=${accountId}`;
+  const [automations, contacts, conversations] = await Promise.all([
+    getJson<Automation[]>(`/api/backend/automations?${q}`),
+    getJson<ContactRow[]>(`/api/backend/contacts?${q}`),
+    getJson<Conversation[]>(`/api/backend/conversations?${q}`),
+  ]);
+  return { automations, contacts, conversations };
 }
 
 function Stat({
@@ -223,37 +228,11 @@ function SectionHead({ title, href, linkLabel = "Ver todas" }: { title: string; 
 }
 
 export default function Home() {
-  const { account, resolved } = useAccount();
-  const [data, setData] = useState<Data | null>(null);
-  const [serverDown, setServerDown] = useState(false);
-
+  const { account, resolved, unavailable } = useAccount();
   const accountId = account?.ig_user_id ?? null;
+  const { data, failed, loading, retry } = useLoad<Data>(accountId, () => loadHome(accountId!));
 
-  // Servidor fora: sem conta resolvida não dá para distinguir "sem conta" de
-  // "sem resposta", então testamos o health quando não há conta.
-  useEffect(() => {
-    if (!resolved || accountId) return;
-    fetch("/api/backend/health")
-      .then((r) => setServerDown(!r.ok))
-      .catch(() => setServerDown(true));
-  }, [resolved, accountId]);
-
-  useEffect(() => {
-    if (!accountId) return;
-    setData(null); // trocou de conta: não mostra os dados da anterior
-    const q = `account_id=${accountId}`;
-    Promise.all([
-      getJson<Automation[]>(`/api/backend/automations?${q}`),
-      getJson<ContactRow[]>(`/api/backend/contacts?${q}`),
-      getJson<Conversation[]>(`/api/backend/conversations?${q}`),
-    ])
-      .then(([automations, contacts, conversations]) =>
-        setData({ automations, contacts, conversations })
-      )
-      .catch(() => setServerDown(true));
-  }, [accountId]);
-
-  if (!resolved || (accountId && !data && !serverDown)) {
+  if (!resolved || loading) {
     return (
       <AppShell title="Início">
         <div aria-busy="true" aria-label="Carregando">
@@ -268,12 +247,21 @@ export default function Home() {
     );
   }
 
-  if (serverDown) {
+  // Sem as contas não dá para distinguir "sem conta" de "sem resposta".
+  if (unavailable || failed) {
     return (
       <AppShell title="Início">
-        <Note variant="warning">
-          Não foi possível falar com o servidor. Tente de novo em alguns segundos
-        </Note>
+        {unavailable ? (
+          <AccountsError />
+        ) : (
+          <LoadError
+            message="Não foi possível carregar o Início. Verifique a conexão"
+            onRetry={() => {
+              revalidateAccounts();
+              retry();
+            }}
+          />
+        )}
       </AppShell>
     );
   }

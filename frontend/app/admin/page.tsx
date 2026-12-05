@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import LoadError from "@/components/LoadError";
 import { Button, Card, Note, SkeletonRows } from "@/components/ui";
-import { call, instagramUrl, useAdminSummary, type AccessRequest } from "@/lib/admin";
+import {
+  call,
+  instagramUrl,
+  refreshAdminSummary,
+  useAdminSummary,
+  type AccessRequest,
+} from "@/lib/admin";
 import { formatRelative } from "@/lib/format";
+import { useLoad } from "@/lib/useLoad";
 
 function Stat({ label, value, href }: { label: string; value: number; href: string }) {
   return (
@@ -19,13 +26,13 @@ function Stat({ label, value, href }: { label: string; value: number; href: stri
 
 export default function AdminOverviewPage() {
   const { summary, failed } = useAdminSummary();
-  const [latest, setLatest] = useState<AccessRequest[] | null>(null);
-
-  useEffect(() => {
-    call<AccessRequest[]>("/admin/access-requests?status=pending")
-      .then((rows) => setLatest(rows.slice(0, 5)))
-      .catch(() => setLatest([]));
-  }, []);
+  const {
+    data: latest,
+    failed: latestFailed,
+    retry,
+  } = useLoad("pending", async () =>
+    (await call<AccessRequest[]>("/admin/access-requests?status=pending")).slice(0, 5),
+  );
 
   return (
     <div className="space-y-6">
@@ -42,7 +49,12 @@ export default function AdminOverviewPage() {
           decidir alguns
         </Note>
       )}
-      {failed && !summary && <Note variant="warning">Não foi possível carregar os números</Note>}
+      {failed && !summary && (
+        <LoadError
+          message="Não foi possível carregar os números"
+          onRetry={() => void refreshAdminSummary()}
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat
@@ -79,7 +91,9 @@ export default function AdminOverviewPage() {
             Ver todos
           </Button>
         </div>
-        {latest === null ? (
+        {latestFailed ? (
+          <LoadError message="Não foi possível carregar os pedidos" onRetry={retry} className="m-4" />
+        ) : latest === null ? (
           <SkeletonRows rows={3} avatar={false} />
         ) : latest.length === 0 ? (
           <p className="px-5 py-8 text-sm text-fg-2">Nenhum pedido novo</p>

@@ -5,17 +5,18 @@ import { useState } from "react";
 import Avatar from "@/components/Avatar";
 import { accountAvatarUrl } from "@/lib/avatar";
 import ConnectNotice from "@/components/ConnectNotice";
+import LoadError, { AccountsError } from "@/components/LoadError";
 import PasswordForm from "@/components/PasswordForm";
 import { Button, Card, Note, Spinner, StatusDot } from "@/components/ui";
 import { refreshAccounts, useAccount } from "@/lib/account";
 import { formatDateTime } from "@/lib/format";
-import { useUser } from "@/lib/user";
+import { retryUser, useUser } from "@/lib/user";
 
 const CONNECT = "/api/backend/instagram/connect";
 
 export default function ConfiguracoesPage() {
-  const { accounts, resolved } = useAccount();
-  const { user } = useUser();
+  const { accounts, resolved, unavailable } = useAccount();
+  const { user, failed: userFailed } = useUser();
   const [syncing, setSyncing] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
@@ -51,6 +52,12 @@ export default function ConfiguracoesPage() {
               <dt className="text-fg-3">E-mail</dt>
               <dd className="text-fg">{user.email}</dd>
             </dl>
+          ) : userFailed ? (
+            <LoadError
+              message="Não foi possível carregar seus dados"
+              onRetry={() => void retryUser()}
+              className="mt-4"
+            />
           ) : (
             <div className="py-6"><Spinner /></div>
           )}
@@ -68,6 +75,8 @@ export default function ConfiguracoesPage() {
 
           {!resolved ? (
             <div className="py-6"><Spinner /></div>
+          ) : unavailable ? (
+            <AccountsError className="mt-4" />
           ) : accounts.length === 0 ? (
             <>
               <p className="mb-4 mt-1 text-sm text-fg-2">

@@ -15,13 +15,15 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import crud
+from app.core.database import SessionLocal
 from app.core.security import redact_secrets
 from app.models.account import InstagramAccount
 from app.services import instagram_api, token_service
 
 logger = logging.getLogger("inboxpilot.profile")
 
-# Perfil mais velho que isto é reconsultado ao listar as contas.
+# Perfil mais velho que isto é reconsultado (em segundo plano) ao listar as contas.
 STALE_AFTER = timedelta(hours=6)
 # Timeout das consultas feitas no meio de uma requisição do usuário.
 REQUEST_TIMEOUT = 5.0
@@ -29,6 +31,8 @@ REQUEST_TIMEOUT = 5.0
 # (evita pagar o timeout a cada recarga de página).
 FAILURE_COOLDOWN = 300.0
 _failed_at: dict[str, float] = {}
+# Contas sendo sincronizadas agora por uma listagem.
+_in_progress: set[str] = set()
 
 
 def is_stale(account: InstagramAccount, now: datetime | None = None) -> bool:
@@ -97,18 +101,47 @@ async def sync_account_profile(
     return True
 
 
+def _needs_sync(account: InstagramAccount) -> bool:
+    """Perfil velho, token aceito e fora do cooldown de uma falha recente."""
+    if account.token_invalid_at is not None or not is_stale(account):
+        return False
+    failed = _failed_at.get(account.ig_user_id)
+    return failed is None or time.monotonic() - failed >= FAILURE_COOLDOWN
+
+
+def stale_ids(accounts: list[InstagramAccount]) -> list[str]:
+    """As contas que `sync_stale` iria sincronizar."""
+    return [a.ig_user_id for a in accounts if _needs_sync(a)]
+
+
 async def sync_stale(
     db: AsyncSession, accounts: list[InstagramAccount], timeout: float = REQUEST_TIMEOUT
 ) -> None:
-    """Sincroniza só as contas com perfil velho (usado ao listar). Best-effort."""
-    now = time.monotonic()
+    """Sincroniza só as contas com perfil velho. Best-effort."""
     for account in accounts:
-        if account.token_invalid_at is not None or not is_stale(account):
-            continue
-        failed = _failed_at.get(account.ig_user_id)
-        if failed is not None and now - failed < FAILURE_COOLDOWN:
-            continue
-        await sync_account_profile(db, account, timeout=timeout)
+        if _needs_sync(account):
+            await sync_account_profile(db, account, timeout=timeout)
+
+
+async def refresh_in_background(ids: list[str]) -> None:
+    """Tarefa de fundo da listagem: sessão própria, nunca levanta.
+
+    Uma conta já em sincronização é deixada de fora, para duas listagens
+    seguidas não consultarem a Meta duas vezes.
+    """
+    mine = [i for i in ids if i not in _in_progress]
+    if not mine:
+        return
+    _in_progress.update(mine)
+    try:
+        async with SessionLocal() as db:
+            accounts = [a for i in mine if (a := await crud.account.get(db, i)) is not None]
+            await db.commit()  # sem conexão presa enquanto a Meta responde
+            await sync_stale(db, accounts, timeout=REQUEST_TIMEOUT)
+    except Exception:  # noqa: BLE001
+        logger.exception("Falha ao sincronizar perfis depois da listagem.")
+    finally:
+        _in_progress.difference_update(mine)
 
 
 async def sync_all(db: AsyncSession, accounts: list[InstagramAccount]) -> dict[str, int]:

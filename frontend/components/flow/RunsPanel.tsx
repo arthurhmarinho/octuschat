@@ -3,8 +3,9 @@
 import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import LoadError from "@/components/LoadError";
 import { contactAvatarUrl } from "@/lib/avatar";
-import { EmptyState, IconButton, Note, SkeletonRows, StatusDot, cx } from "@/components/ui";
+import { EmptyState, IconButton, SkeletonRows, StatusDot, cx } from "@/components/ui";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { NODE_LABEL, nodeById, type FlowGraph } from "@/lib/flowGraph";
 import { History } from "lucide-react";
@@ -79,9 +80,7 @@ export default function RunsPanel({
   useEffect(() => load(), [load]);
 
   if (error) {
-    return (
-      <Note variant="warning">Não foi possível carregar as execuções. Tente de novo em instantes</Note>
-    );
+    return <LoadError message="Não foi possível carregar as execuções" onRetry={load} />;
   }
   if (!runs) return <SkeletonRows rows={4} />;
 

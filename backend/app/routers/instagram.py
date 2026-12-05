@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi import Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -163,15 +163,19 @@ async def callback(
 
 @router.get("/accounts", response_model=list[AccountRead])
 async def list_accounts(
-    user: User = Depends(current_user), db: AsyncSession = Depends(get_session)
+    background: BackgroundTasks,
+    user: User = Depends(current_user),
+    db: AsyncSession = Depends(get_session),
 ):
     accounts = await crud.account.list_by_owner(db, user.id)
-    # Troca de @ aparece no mesmo dia: reconsulta as contas com perfil velho
-    # (>6 h). Best-effort e com timeout curto — nunca quebra a listagem.
-    try:
-        await profile_sync.sync_stale(db, accounts)
-    except Exception:  # noqa: BLE001
-        logger.exception("Falha ao sincronizar perfis na listagem.")
+    # Troca de @ aparece no mesmo dia: as contas com perfil velho (>6 h) são
+    # reconsultadas DEPOIS da resposta. Esta é a primeira chamada de toda tela:
+    # ela não pode esperar a Meta.
+    stale = profile_sync.stale_ids(accounts)
+    if stale:
+        # A sessão do pedido só fecha depois das tarefas de fundo.
+        await db.commit()
+        background.add_task(profile_sync.refresh_in_background, stale)
     return accounts
 
 
@@ -210,10 +214,13 @@ async def account_avatar(
 ):
     """Foto da conta, servida pelo backend (a URL da Meta é assinada e expira)."""
     account = await owned_account(ig_user_id, user, db)
-    img = await avatar.fetch_image(account.profile_picture_url)
-    if img.data is None and (img.expired or not account.profile_picture_url):
+    url, resync = account.profile_picture_url, profile_sync.can_resync(account)
+    # Devolve a conexão ao pool antes de ir à rede (ver a rota do contato).
+    await db.commit()
+    img = await avatar.fetch_image(url)
+    if img.data is None and (img.expired or not url):
         # URL vencida ou ausente: sincroniza UMA vez e tenta de novo.
-        if profile_sync.can_resync(account):
+        if resync:
             if await profile_sync.sync_account_profile(
                 db, account, timeout=profile_sync.REQUEST_TIMEOUT
             ):

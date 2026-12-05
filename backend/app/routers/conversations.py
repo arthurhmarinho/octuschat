@@ -18,12 +18,13 @@ async def list_conversations(
     user: User = Depends(current_user),
     db: AsyncSession = Depends(get_session),
 ):
-    await owned_account(account_id, user, db)
     """Lista contatos (ordenados pela última mensagem) com suas mensagens."""
+    await owned_account(account_id, user, db)
     contacts = await crud.contact.list_by_account(db, account_id)
+    # Uma consulta para todas: uma por contato custava uma ida ao banco cada.
+    messages = await crud.message.list_by_account_contacts(db, account_id)
     out = []
     for c in contacts:
-        messages = await crud.message.list_by_contact(db, c.id)
         out.append(
             {
                 "contact": {
@@ -46,7 +47,7 @@ async def list_conversations(
                         "source": m.source,
                         "created_at": m.created_at,
                     }
-                    for m in messages
+                    for m in messages.get(c.id, [])
                 ],
             }
         )

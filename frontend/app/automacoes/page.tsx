@@ -1,23 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Workflow } from "lucide-react";
 import AppShell from "@/components/AppShell";
+import LoadError, { AccountsError } from "@/components/LoadError";
 import {
   Button,
   Card,
   EmptyState,
   IconButton,
   KeywordTokens,
-  Note,
   SkeletonRows,
   Toggle,
   cx,
   useFeedback,
 } from "@/components/ui";
-import { useAccount } from "@/lib/account";
+import { revalidateAccounts, useAccount } from "@/lib/account";
 import { TRIGGER_TEXT, type Trigger } from "@/lib/automation";
+import { getJson, useLoad } from "@/lib/useLoad";
 
 type Automation = {
   id: number;
@@ -49,26 +50,15 @@ function messageCount(a: Automation): number {
 }
 
 export default function AutomationsPage() {
-  const { accountId, resolved } = useAccount();
+  const { accountId, resolved, unavailable } = useAccount();
   const { toast, confirm } = useFeedback();
-  const [items, setItems] = useState<Automation[]>([]);
-  const [state, setState] = useState<LoadState>("loading");
+  const { data, failed, loading, retry, update } = useLoad<Automation[]>(accountId, () =>
+    getJson(`/api/backend/automations?account_id=${accountId}`),
+  );
   const [busy, setBusy] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!resolved) return;
-    if (!accountId) {
-      setState("ready");
-      return;
-    }
-    fetch(`/api/backend/automations?account_id=${accountId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data) => {
-        setItems(data);
-        setState("ready");
-      })
-      .catch(() => setState("error"));
-  }, [accountId, resolved]);
+  const items = data ?? [];
+  const state: LoadState =
+    !resolved || loading ? "loading" : unavailable || failed ? "error" : "ready";
 
   async function toggleEnabled(a: Automation) {
     setBusy(a.id);
@@ -79,7 +69,7 @@ export default function AutomationsPage() {
         body: JSON.stringify({ enabled: !a.enabled }),
       });
       if (!res.ok) throw new Error();
-      setItems((prev) => prev.map((x) => (x.id === a.id ? { ...x, enabled: !x.enabled } : x)));
+      update((prev) => prev.map((x) => (x.id === a.id ? { ...x, enabled: !x.enabled } : x)));
       toast(a.enabled ? "Automação pausada" : "Automação ativada");
     } catch {
       toast("Não foi possível alterar a automação. Tente de novo", "error");
@@ -100,7 +90,7 @@ export default function AutomationsPage() {
     try {
       const res = await fetch(`/api/backend/automations/${a.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();
-      setItems((prev) => prev.filter((x) => x.id !== a.id));
+      update((prev) => prev.filter((x) => x.id !== a.id));
       toast("Automação excluída");
     } catch {
       toast("Não foi possível excluir a automação. Tente de novo", "error");
@@ -123,11 +113,18 @@ export default function AutomationsPage() {
         </Card>
       )}
 
-      {state === "error" && (
-        <Note variant="warning">
-          Não foi possível carregar suas automações. Verifique a conexão e tente de novo
-        </Note>
-      )}
+      {state === "error" &&
+        (unavailable ? (
+          <AccountsError />
+        ) : (
+          <LoadError
+            message="Não foi possível carregar suas automações. Verifique a conexão"
+            onRetry={() => {
+              revalidateAccounts();
+              retry();
+            }}
+          />
+        ))}
 
       {state === "ready" && items.length === 0 && (
         <Card padding="none">

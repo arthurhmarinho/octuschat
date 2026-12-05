@@ -267,8 +267,9 @@ flag não vier, o script avisa. A migração 0005 não cria usuário.
 ### @ e foto sempre atualizados
 
 A Meta não avisa quando alguém troca o @, então o backend reconsulta o perfil
-(`services/profile_sync.py`): no callback do OAuth, a cada ~12 h no worker, ao
-listar as contas (se o perfil tiver mais de 6 h) e pelo botão **Atualizar dados
+(`services/profile_sync.py`): no callback do OAuth, a cada ~12 h no worker, depois
+de listar as contas (se o perfil tiver mais de 6 h; a resposta não espera a Meta)
+e pelo botão **Atualizar dados
 do perfil** em Configurações (`POST /instagram/accounts/{id}/sync-profile`).
 Contatos são reconsultados a cada 24 h, e também na **primeira DM** de quem só
 tinha comentado (antes dela a Meta recusa o perfil por falta de consentimento).
@@ -276,7 +277,7 @@ As fotos são URLs assinadas da Meta que expiram, por isso nunca vão para a API
 nem para log: o front pede a imagem ao backend em
 `GET /instagram/accounts/{id}/avatar` e `GET /contacts/{id}/avatar`. A API marca
 com `avatar_pending` o contato sem foto que ainda não foi consultado: pedir a
-rota faz a consulta.
+rota faz a consulta. As imagens baixadas ficam até 6 h em memória no backend.
 
 ### Conversas
 
@@ -287,6 +288,14 @@ Instagram, nas cores do painel; **Detalhes** mostra as URLs, o tipo e o aviso de
 fallback. Mensagens anteriores ao `payload` são interpretadas pelo texto
 (`frontend/lib/messageView.ts`; casos em
 `node scripts/check-message-view.mjs`, a partir de `frontend/`).
+
+### Tempo das chamadas
+
+Toda resposta do backend traz `Server-Timing` (`app` = tempo total, `db` = tempo
+e número de consultas), e o proxy do Next acrescenta `proxy` (Vercel → backend).
+Aparece no DevTools, em Network → a chamada → Timing. Requisições acima de 1 s
+geram no log a linha `Rota lenta`, com o modelo da rota. O proxy desiste do
+backend em 25 s (504).
 
 ### Saúde do token da Meta
 

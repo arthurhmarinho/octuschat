@@ -4,7 +4,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { SECRET_HEADER, backendBase } from "@/lib/backend";
+import { SECRET_HEADER, backendBase, backendTimeout, isTimeout } from "@/lib/backend";
 import { SESSION_COOKIE, SESSION_MAX_AGE, createSessionToken } from "@/lib/session";
 
 /** Atraso fixo nas falhas: freia força bruta sem precisar de estado. */
@@ -48,22 +48,30 @@ export async function submitInvite(req: Request, path: string, fields: readonly 
     fields.map((f) => [f, typeof input[f] === "string" ? input[f] : ""]),
   );
 
-  const unavailable = () =>
+  const unavailable = (status: 502 | 504 = 502) =>
     NextResponse.json(
-      { detail: "Não foi possível concluir. Tente de novo em instantes" },
-      { status: 502 },
+      {
+        detail:
+          status === 504
+            ? "O servidor demorou para responder. Tente de novo"
+            : "Não foi possível concluir. Tente de novo em instantes",
+      },
+      { status },
     );
 
   let upstream: Response;
+  let user: { id: number } | null = null;
   try {
     upstream = await fetch(`${backendBase()}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", [SECRET_HEADER]: apiSecret },
       body: JSON.stringify(body),
       cache: "no-store",
+      signal: backendTimeout(),
     });
-  } catch {
-    return unavailable();
+    if (upstream.ok) user = await upstream.json();
+  } catch (err) {
+    return unavailable(isTimeout(err) ? 504 : 502);
   }
 
   if (!upstream.ok) {
@@ -74,7 +82,7 @@ export async function submitInvite(req: Request, path: string, fields: readonly 
     return NextResponse.json({ detail }, { status: upstream.status });
   }
 
-  const user = (await upstream.json()) as { id: number };
+  if (!user) return unavailable();
   const res = NextResponse.json({ ok: true });
   await setSessionCookie(res, sessionSecret, user.id);
   return res;

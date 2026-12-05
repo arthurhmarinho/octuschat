@@ -10,9 +10,10 @@ export type User = {
   must_change_password: boolean;
 };
 
-type State = { user: User | null; resolved: boolean };
+/** `failed` = a busca não teve resposta (diferente de "ninguém logado"). */
+type State = { user: User | null; resolved: boolean; failed: boolean };
 
-const SERVER_STATE: State = { user: null, resolved: false };
+const SERVER_STATE: State = { user: null, resolved: false, failed: false };
 let state: State = SERVER_STATE;
 const listeners = new Set<() => void>();
 let loading: Promise<void> | null = null;
@@ -24,19 +25,26 @@ function set(next: State) {
 
 /** Busca o usuário logado (`/api/auth/me`). */
 export async function refreshUser(): Promise<void> {
-  let user: User | null = null;
   try {
     const r = await fetch("/api/auth/me", { cache: "no-store" });
-    if (r.ok) user = await r.json();
+    if (r.status === 401) return set({ user: null, resolved: true, failed: false });
+    if (!r.ok) throw new Error(String(r.status));
+    set({ user: await r.json(), resolved: true, failed: false });
   } catch {
-    /* sem rede: a tela segue sem o bloco do usuário */
+    // sem resposta: a tela segue com o que tinha
+    set({ user: state.user, resolved: true, failed: true });
   }
-  set({ user, resolved: true });
+}
+
+/** "Tentar de novo": sem usuário para mostrar, volta ao carregamento. */
+export function retryUser(): Promise<void> {
+  if (!state.user) set(SERVER_STATE);
+  return refreshUser();
 }
 
 /** Atualiza o usuário em memória (ex.: depois de trocar a senha). */
 export function setUser(user: User): void {
-  set({ user, resolved: true });
+  set({ user, resolved: true, failed: false });
 }
 
 function subscribe(listener: () => void) {
@@ -49,5 +57,5 @@ export function useUser() {
   useEffect(() => {
     if (!loading) loading = refreshUser();
   }, []);
-  return { user: snap.user, resolved: snap.resolved };
+  return { user: snap.user, resolved: snap.resolved, failed: snap.failed };
 }

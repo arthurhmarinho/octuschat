@@ -9,6 +9,7 @@ import RunsPanel from "@/components/flow/RunsPanel";
 import { useFlowHistory } from "@/components/flow/useFlowHistory";
 import { validateGraph } from "@/components/flow/validateGraph";
 import PostPicker from "@/components/PostPicker";
+import { AccountsError } from "@/components/LoadError";
 import {
   Button,
   Card,
@@ -95,7 +96,7 @@ export default function AutomationForm({
 }) {
   const router = useRouter();
   const { toast, confirm } = useFeedback();
-  const { account, accountId } = useAccount();
+  const { account, accountId, unavailable } = useAccount();
   const start = initial ?? EMPTY;
   const isEdit = automationId != null;
 
@@ -111,6 +112,14 @@ export default function AutomationForm({
   const [triggerOpen, setTriggerOpen] = useState(!isEdit);
   // Execução escolhida na aba Execuções: destaca onde ela parou no canvas.
   const [selectedRun, setSelectedRun] = useState<{ id: number; nodeId: string | null } | null>(null);
+
+  // Automação nova: a publicação escolhida é da conta, e não vale em outra (a
+  // lista em cache pode ser corrigida logo depois de a tela abrir).
+  const postAccount = useRef(accountId);
+  useEffect(() => {
+    if (!isEdit && postAccount.current && postAccount.current !== accountId) setPostId("");
+    postAccount.current = accountId;
+  }, [accountId, isEdit]);
 
   // ── Alterações não salvas ──
   // A "foto" inicial é tirada no primeiro render; qualquer diferença depois dela é edição.
@@ -270,6 +279,8 @@ export default function AutomationForm({
       action={saveButton}
     >
       <div className="space-y-8">
+        {unavailable && <AccountsError />}
+
         {/* ── Gatilho (recolhível) ── */}
         <section>
           <button

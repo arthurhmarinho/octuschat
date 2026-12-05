@@ -4,6 +4,7 @@ from sqlalchemy import select, text as sql_text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.contact import Contact
 from app.models.message import Message
 
 
@@ -61,3 +62,20 @@ async def list_by_contact(db: AsyncSession, contact_id: int) -> list[Message]:
         .order_by(Message.created_at.asc())
     )
     return list(result.scalars().all())
+
+
+async def list_by_account_contacts(db: AsyncSession, account_id: str) -> dict[int, list[Message]]:
+    """Mensagens de todos os contatos da conta, por contato, numa consulta só.
+
+    Contato sem mensagem não aparece no dicionário.
+    """
+    result = await db.execute(
+        select(Message)
+        .join(Contact, Message.contact_id == Contact.id)
+        .where(Contact.account_id == account_id)
+        .order_by(Message.contact_id, Message.created_at.asc(), Message.id.asc())
+    )
+    grouped: dict[int, list[Message]] = {}
+    for message in result.scalars():
+        grouped.setdefault(message.contact_id, []).append(message)
+    return grouped

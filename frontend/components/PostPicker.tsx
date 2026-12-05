@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Check, Image as ImageIcon } from "lucide-react";
+import LoadError from "@/components/LoadError";
 import { Field, Input, Spinner, cx } from "@/components/ui";
+import { getJson, useLoad } from "@/lib/useLoad";
 
 type Media = {
   id: string;
@@ -13,8 +14,6 @@ type Media = {
   permalink?: string;
 };
 
-type State = "loading" | "ready" | "empty";
-
 export default function PostPicker({
   accountId,
   value,
@@ -24,27 +23,11 @@ export default function PostPicker({
   value: string;
   onChange: (postId: string) => void;
 }) {
-  const [media, setMedia] = useState<Media[]>([]);
-  const [state, setState] = useState<State>("loading");
-
-  useEffect(() => {
-    let alive = true;
-    fetch(`/api/backend/instagram/${accountId}/media`)
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((data: Media[]) => {
-        if (!alive) return;
-        if (Array.isArray(data) && data.length) {
-          setMedia(data);
-          setState("ready");
-        } else {
-          setState("empty");
-        }
-      })
-      .catch(() => alive && setState("empty"));
-    return () => {
-      alive = false;
-    };
-  }, [accountId]);
+  const { data, failed, loading, retry } = useLoad<Media[]>(accountId, () =>
+    getJson(`/api/backend/instagram/${accountId}/media`),
+  );
+  const media = Array.isArray(data) ? data : [];
+  const state = loading ? "loading" : media.length ? "ready" : "empty";
 
   if (state === "loading") {
     return (
@@ -56,18 +39,25 @@ export default function PostPicker({
 
   if (state === "empty") {
     return (
-      <Field
-        label="ID da publicação"
-        htmlFor="post-id"
-        hint="Não foi possível carregar suas publicações. Cole o ID de uma publicação para continuar"
-      >
-        <Input
-          id="post-id"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="17912345678901234"
-        />
-      </Field>
+      <div className="space-y-3">
+        {failed && <LoadError message="Não foi possível carregar suas publicações" onRetry={retry} />}
+        <Field
+          label="ID da publicação"
+          htmlFor="post-id"
+          hint={
+            failed
+              ? "Ou cole o ID de uma publicação para continuar"
+              : "Nenhuma publicação encontrada. Cole o ID de uma publicação para continuar"
+          }
+        >
+          <Input
+            id="post-id"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="17912345678901234"
+          />
+        </Field>
+      </div>
     );
   }
 

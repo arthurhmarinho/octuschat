@@ -25,6 +25,8 @@ export default function Avatar({
         alt={name}
         width={size}
         height={size}
+        loading="lazy"
+        decoding="async"
         onError={() => setBrokenSrc(src ?? null)}
         className="shrink-0 rounded-full object-cover"
         style={{ width: size, height: size }}

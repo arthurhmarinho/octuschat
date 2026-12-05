@@ -56,9 +56,14 @@ async def contact_avatar(
     except HTTPException:
         raise HTTPException(404, "Contato não encontrado")
 
-    img = await avatar.fetch_image(contact.profile_pic)
-    if img.data is None and (img.expired or not contact.profile_pic):
-        synced = contact.profile_synced_at
+    url, synced = contact.profile_pic, contact.profile_synced_at
+    # Devolve a conexão ao pool antes de ir à rede: uma lista pede dezenas de
+    # fotos, e cada download segurava uma das poucas conexões por até 5 s.
+    # (`commit`, não `rollback`: os objetos continuam carregados.)
+    await db.commit()
+
+    img = await avatar.fetch_image(url)
+    if img.data is None and (img.expired or not url):
         if synced is None or avatar.older_than_resync(synced):
             try:
                 token = token_service.read_token(account)

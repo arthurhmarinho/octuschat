@@ -2,6 +2,15 @@ import pytest
 from cryptography.fernet import Fernet
 
 from app.core.config import settings
+from app.services import avatar, profile_sync
+
+
+@pytest.fixture(autouse=True)
+def _cache_de_fotos_vazio():
+    """O cache de imagens é do processo: um teste não pode ver o do outro."""
+    avatar.clear_cache()
+    yield
+    avatar.clear_cache()
 
 
 @pytest.fixture
@@ -23,7 +32,7 @@ requires_pg = pytest.mark.skipif(not TEST_DB, reason="TEST_DATABASE_URL não def
 
 
 @pytest.fixture
-async def pg_sessions():
+async def pg_sessions(monkeypatch):
     """Sessões contra o Postgres descartável (schema recriado pelos models)."""
     from sqlalchemy import text
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -40,5 +49,8 @@ async def pg_sessions():
         await conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
         await conn.execute(text("DROP TYPE IF EXISTS trigger_type"))
         await conn.run_sync(Base.metadata.create_all)
-    yield async_sessionmaker(engine, expire_on_commit=False)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    # A sincronização de perfil em segundo plano abre a própria sessão.
+    monkeypatch.setattr(profile_sync, "SessionLocal", sessions)
+    yield sessions
     await engine.dispose()
