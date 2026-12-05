@@ -1,5 +1,6 @@
 """Sincronização de @ e foto da conta (precisa de TEST_DATABASE_URL)."""
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -27,6 +28,7 @@ def hdr(user_id):
 async def world(pg_sessions, monkeypatch, fernet_key):
     monkeypatch.setattr(settings, "api_secret", SECRET)
     profile_sync._failed_at.clear()
+    profile_sync._in_progress.clear()
     calls = {"n": 0, "profile": {"user_id": "wh1", "username": "novo_arroba", "profile_picture_url": PIC}, "error": None}
 
     async def get_profile(_uid, _tok):
@@ -37,8 +39,11 @@ async def world(pg_sessions, monkeypatch, fernet_key):
 
     monkeypatch.setattr(instagram_api, "get_profile", get_profile)
 
+    requests = []
+
     async def override():
         async with pg_sessions() as s:
+            requests.append(s)
             yield s
 
     app.dependency_overrides[get_session] = override
@@ -49,7 +54,7 @@ async def world(pg_sessions, monkeypatch, fernet_key):
         await crud.account.upsert(db, "a1", enc, username="antigo", owner_user_id=a.id)
         await crud.account.upsert(db, "b1", enc, username="conta_b", owner_user_id=b.id)
     async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
-        yield {"c": c, "s": pg_sessions, "a": a, "b": b, "calls": calls}
+        yield {"c": c, "s": pg_sessions, "a": a, "b": b, "calls": calls, "requests": requests}
     app.dependency_overrides.clear()
 
 
@@ -88,14 +93,26 @@ async def test_token_ilegivel_nao_levanta(world):
         assert await profile_sync.sync_account_profile(db, acc) is False
 
 
-async def test_listagem_com_perfil_velho_sincroniza(world):
+async def _username(world, ig) -> str:
+    async with world["s"]() as db:
+        return (await crud.account.get(db, ig)).username
+
+
+async def test_listagem_com_perfil_velho_responde_na_hora_e_sincroniza_depois(world):
     r = await world["c"].get("/instagram/accounts", headers=hdr(world["a"].id))
     assert r.status_code == 200
-    assert r.json()[0]["username"] == "novo_arroba"
-    assert r.json()[0]["profile_synced_at"]
+    # a resposta não esperou a Meta...
+    assert r.json()[0]["username"] == "antigo"
+    assert r.json()[0]["profile_synced_at"] is None
     assert "profile_picture_url" not in r.json()[0]
     assert PIC not in r.text
+    # ...e o cliente de teste espera a tarefa de fundo: o banco já tem o novo
+    assert await _username(world, "a1") == "novo_arroba"
     assert world["calls"]["n"] == 1
+    r = await world["c"].get("/instagram/accounts", headers=hdr(world["a"].id))
+    assert r.json()[0]["username"] == "novo_arroba" and r.json()[0]["profile_synced_at"]
+    assert world["calls"]["n"] == 1
+    assert not profile_sync._in_progress
 
 
 async def test_listagem_com_perfil_novo_nao_chama_a_api(world):
@@ -105,7 +122,62 @@ async def test_listagem_com_perfil_novo_nao_chama_a_api(world):
     assert world["calls"]["n"] == 0
     await _set_synced(world, "a1", datetime.now(timezone.utc) - timedelta(hours=7))
     r = await world["c"].get("/instagram/accounts", headers=hdr(world["a"].id))
-    assert r.json()[0]["username"] == "novo_arroba"
+    assert r.json()[0]["username"] == "antigo"
+    assert await _username(world, "a1") == "novo_arroba"
+
+
+async def test_sincronizacao_de_fundo_nao_prende_a_conexao_do_pedido(world, monkeypatch):
+    seen = []
+
+    async def get_profile(_u, _t):
+        seen.append(world["requests"][-1].in_transaction())
+        return world["calls"]["profile"]
+
+    monkeypatch.setattr(instagram_api, "get_profile", get_profile)
+    await world["c"].get("/instagram/accounts", headers=hdr(world["a"].id))
+    assert seen == [False]
+
+
+async def test_tarefa_de_fundo_nao_prende_conexao_durante_a_meta(world, monkeypatch):
+    mine, seen = [], []
+
+    def factory():
+        mine.append(world["s"]())
+        return mine[-1]
+
+    async def get_profile(_u, _t):
+        seen.append(mine[-1].in_transaction())
+        return world["calls"]["profile"]
+
+    monkeypatch.setattr(profile_sync, "SessionLocal", factory)
+    monkeypatch.setattr(instagram_api, "get_profile", get_profile)
+    await profile_sync.refresh_in_background(["a1", "b1"])
+    assert seen == [False, False]
+
+
+async def test_duas_listagens_juntas_sincronizam_uma_vez(world, monkeypatch):
+    calls = []
+
+    async def slow(_u, _t):
+        calls.append(1)
+        await asyncio.sleep(0.2)
+        return world["calls"]["profile"]
+
+    monkeypatch.setattr(instagram_api, "get_profile", slow)
+    await asyncio.gather(
+        profile_sync.refresh_in_background(["a1"]),
+        profile_sync.refresh_in_background(["a1"]),
+    )
+    assert len(calls) == 1 and not profile_sync._in_progress
+
+
+async def test_falha_da_tarefa_de_fundo_nao_sobe_e_libera_a_conta(world, monkeypatch):
+    def sem_banco():
+        raise RuntimeError("banco fora")
+
+    monkeypatch.setattr(profile_sync, "SessionLocal", sem_banco)
+    await profile_sync.refresh_in_background(["a1"])
+    assert not profile_sync._in_progress
 
 
 async def test_falha_na_sincronizacao_nao_quebra_a_listagem_e_respeita_cooldown(world):
@@ -125,9 +197,7 @@ async def test_listagem_pula_conta_com_token_recusado(world):
     assert r.status_code == 200 and world["calls"]["n"] == 0
 
 
-async def test_listagem_com_timeout_nao_trava(world, monkeypatch):
-    import asyncio
-
+async def test_sincronizacao_de_fundo_tem_timeout(world, monkeypatch):
     async def slow(_u, _t):
         await asyncio.sleep(5)
 
@@ -135,6 +205,7 @@ async def test_listagem_com_timeout_nao_trava(world, monkeypatch):
     monkeypatch.setattr(profile_sync, "REQUEST_TIMEOUT", 0.05)
     r = await world["c"].get("/instagram/accounts", headers=hdr(world["a"].id))
     assert r.status_code == 200
+    assert "a1" in profile_sync._failed_at and not profile_sync._in_progress
 
 
 async def test_sync_profile_forca_e_respeita_o_dono(world):
