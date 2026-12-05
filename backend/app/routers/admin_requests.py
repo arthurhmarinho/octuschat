@@ -46,10 +46,14 @@ async def _accounts_by_owner(db: AsyncSession) -> dict[int, list[AccountRead]]:
 
 
 async def _views(
-    db: AsyncSession, requests: list[AccessRequest]
+    db: AsyncSession,
+    requests: list[AccessRequest],
+    owned: dict[int, list[AccountRead]] | None = None,
 ) -> list[AccessRequestRead]:
+    """`owned` evita consultar as contas de novo quando quem chama já as tem."""
     invites = await crud.invite.get_many(db, [r.invite_id for r in requests if r.invite_id])
-    owned = await _accounts_by_owner(db)
+    if owned is None:
+        owned = await _accounts_by_owner(db)
     views = []
     for r in requests:
         invite = invites.get(r.invite_id) if r.invite_id else None
@@ -108,8 +112,8 @@ async def list_requests(
 @router.get("/summary", response_model=AdminSummary)
 async def summary(db: AsyncSession = Depends(get_session)):
     approved = await crud.access_request.list_for_admin(db, APPROVED)
-    stages = [v.stage for v in await _views(db, approved)]
     owned = await _accounts_by_owner(db)
+    stages = [v.stage for v in await _views(db, approved, owned)]
     users = await crud.user.list_all(db)
     pending = await crud.access_request.count_pending(db)
     return AdminSummary(
